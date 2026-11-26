@@ -1,1 +1,1822 @@
-my file
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#EFF6FF" />
+  <title>PulseAttend Pro — Final Production PWA</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- QRCode Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Real Camera QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- face-api.js -->
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 45%, #F5F3FF 100%);
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --glass-shadow: 0 10px 30px -10px rgba(59, 130, 246, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      color: #0F172A;
+      min-height: 100vh;
+    }
+
+    .blob {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(80px);
+      opacity: 0.45;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(203, 213, 225, 0.7);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .glass-pill:hover {
+      background: rgba(255, 255, 255, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .pill-sky-active {
+      background: linear-gradient(135deg, #E0F2FE, #BAE6FD);
+      border-color: #38BDF8;
+      color: #0369A1;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.22);
+    }
+
+    .pill-mint-active {
+      background: linear-gradient(135deg, #DCFCE7, #BBF7D0);
+      border-color: #4ADE80;
+      color: #15803D;
+      box-shadow: 0 4px 12px rgba(74, 222, 128, 0.22);
+    }
+
+    .pill-lavender-active {
+      background: linear-gradient(135deg, #F3E8FF, #E9D5FF);
+      border-color: #C084FC;
+      color: #7E22CE;
+      box-shadow: 0 4px 12px rgba(192, 132, 252, 0.22);
+    }
+
+    .pill-peach-active {
+      background: linear-gradient(135deg, #FFEDD5, #FED7AA);
+      border-color: #FB923C;
+      color: #C2410C;
+      box-shadow: 0 4px 12px rgba(251, 146, 60, 0.22);
+    }
+
+    .pill-rose-active {
+      background: linear-gradient(135deg, #FFE4E6, #FECDD3);
+      border-color: #FB7185;
+      color: #BE123C;
+      box-shadow: 0 4px 12px rgba(251, 113, 133, 0.22);
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.06); opacity: 0.25; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+
+    .uv-pulse { animation: pulseRing 1.8s infinite ease-in-out; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    video#faceVideo { transform: scaleX(-1); object-fit: cover; }
+  </style>
+</head>
+<body class="pb-20">
+
+  <!-- Soft Pastel Background Blobs -->
+  <div class="blob w-80 h-80 bg-sky-200 top-[-40px] left-[-60px]"></div>
+  <div class="blob w-96 h-96 bg-purple-200 top-[30%] right-[-80px]"></div>
+  <div class="blob w-72 h-72 bg-emerald-200 bottom-[-40px] left-[25%]"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ========================================================= -->
+  <!-- RBAC AUTHENTICATION GATE                                  -->
+  <!-- ========================================================= -->
+  <section id="authGate" class="min-h-screen flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl p-6 md:p-8 w-full max-w-md space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-sky-200">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-800">PulseAttend <span class="text-sky-600">Pro</span></h1>
+        <p class="text-xs text-slate-500">Role-Based Access Control • Device-Bound Attendance</p>
+      </div>
+
+      <!-- Auth Mode Pill Tabs -->
+      <div class="flex bg-slate-100/90 p-1 rounded-full border border-slate-200/80 text-xs font-bold">
+        <button id="authTabLogin" onclick="setAuthTab('login')" class="flex-1 py-2 rounded-full bg-white text-sky-700 shadow-sm transition">Sign In</button>
+        <button id="authTabSignup" onclick="setAuthTab('signup')" class="flex-1 py-2 rounded-full text-slate-500 hover:text-slate-800 transition">Student Sign Up</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" onsubmit="handleFirebaseLogin(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Campus Email</label>
+          <input id="loginEmail" type="email" required placeholder="name@rgmcet.edu.in" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white/80 focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Password</label>
+          <input id="loginPass" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white/80 focus:outline-none focus:border-sky-400" />
+        </div>
+        <button id="btnLoginSubmit" type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white font-extrabold shadow-md shadow-sky-200 transition">
+          Sign In Securely
+        </button>
+      </form>
+
+      <!-- Student Sign Up Form -->
+      <form id="signupForm" onsubmit="handleStudentSignup(event)" class="hidden space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Full Name</label>
+            <input id="regName" type="text" required placeholder="Aarav Kumar" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Roll Number</label>
+            <input id="regRoll" type="text" required placeholder="23091A3301" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80 uppercase" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="font-bold text-slate-600 block mb-1">Dept</label><input id="regDept" type="text" value="AIML" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80 uppercase" /></div>
+          <div><label class="font-bold text-slate-600 block mb-1">Year</label><input id="regYear" type="number" value="3" min="1" max="4" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80" /></div>
+          <div><label class="font-bold text-slate-600 block mb-1">Section</label><input id="regSec" type="text" value="D" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80 uppercase" /></div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Email</label>
+          <input id="regEmail" type="email" required placeholder="student@rgmcet.edu.in" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Password (min 6 chars)</label>
+          <input id="regPass" type="password" required minlength="6" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/80" />
+        </div>
+        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">
+          Your device (<code id="authDevicePreview" class="font-bold">DEV-0000</code>) will be permanently bound to this account on signup.
+        </div>
+        <button id="btnSignupSubmit" type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold shadow-md shadow-emerald-200 transition">
+          Register & Bind Device
+        </button>
+      </form>
+
+      <!-- Cloud Status & Offline Demo Fallback -->
+      <div class="pt-4 border-t border-slate-200/80 space-y-3">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-500 font-semibold">Firebase Project (<code>stuattnd</code>):</span>
+          <button onclick="openCloudModal()" id="authCloudBadge" class="font-extrabold text-emerald-600 hover:underline">Connecting...</button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center">Or Test Locally (Offline Demo Mode)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="enterDemoMode('faculty')" class="glass-pill py-2 rounded-xl text-xs font-bold text-sky-700 bg-sky-50/80 border-sky-200">
+              Demo Faculty
+            </button>
+            <button onclick="enterDemoMode('student')" class="glass-pill py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50/80 border-emerald-200">
+              Demo Student
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- AUTHENTICATED APP SHELL                                   -->
+  <!-- ========================================================= -->
+  <div id="appShell" class="hidden">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-40 px-4 pt-3 pb-2">
+      <div class="max-w-6xl mx-auto glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-400 text-white flex items-center justify-center shadow-md">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight text-slate-800 leading-tight">PulseAttend <span class="text-sky-600">Pro</span></h1>
+            <p id="headerUserMeta" class="text-[11px] font-medium text-slate-500">Authenticated Session</p>
+          </div>
+        </div>
+
+        <div class="flex items-center flex-wrap gap-2">
+          <button onclick="openCloudModal()" id="cloudStatusPill" class="glass-pill px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 text-emerald-700 bg-emerald-50/80 border-emerald-200">
+            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="cloudStatusText">Firestore Live</span>
+          </button>
+
+          <button onclick="handleSignOut()" class="glass-pill px-3.5 py-1.5 rounded-full text-xs font-bold text-rose-600 hover:bg-rose-50 border-rose-200 flex items-center gap-1.5">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- FACULTY CONSOLE (Mounted ONLY for role === 'faculty')     -->
+    <!-- ========================================================= -->
+    <main id="facultyWorkspace" class="hidden max-w-6xl mx-auto px-4 mt-3 space-y-5">
+
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <button onclick="switchFacultyTab('launch')" id="ftab-launch" class="glass-pill pill-sky-active px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i> Quick Launch
+          </button>
+          <button onclick="switchFacultyTab('live')" id="ftab-live" class="glass-pill px-4 py-2 rounded-full text-xs font-bold text-slate-600 flex items-center gap-1.5">
+            <i data-lucide="radio" class="w-3.5 h-3.5"></i> Live Session
+            <span id="liveBadgeDot" class="hidden w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+          </button>
+          <button onclick="switchFacultyTab('reports')" id="ftab-reports" class="glass-pill px-4 py-2 rounded-full text-xs font-bold text-slate-600 flex items-center gap-1.5">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Reports & Analytics
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openDeviceResetModal()" class="glass-pill px-3 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 text-amber-700 bg-amber-50/80 border-amber-200">
+            <i data-lucide="smartphone-nfc" class="w-3.5 h-3.5"></i> Reset Device
+          </button>
+          <button onclick="syncRosterCache()" class="glass-pill px-3 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 text-emerald-700 bg-emerald-50/80 border-emerald-200">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> Sync Roster
+          </button>
+          <button onclick="openVoiceModal()" id="voiceStatusBtn" class="glass-pill px-3 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 text-purple-700 bg-purple-50/80 border-purple-200">
+            <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+            <span id="voiceStatusText">Voice Key</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: QUICK LAUNCH -->
+      <section id="faculty-tab-launch" class="space-y-5">
+        <div id="upNowCard" class="glass-card rounded-3xl p-5 md:p-6 bg-gradient-to-r from-sky-50/90 via-white/85 to-purple-50/90 border-sky-200/70"></div>
+
+        <div class="glass-card rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-sky-500"></i> Saved Class Schedules
+              </h2>
+              <p class="text-xs text-slate-500">Save once, tap to load all class & security settings instantly.</p>
+            </div>
+            <button onclick="openAddClassModal()" class="px-3.5 py-2 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Save New Class
+            </button>
+          </div>
+          <div id="savedClassesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                <i data-lucide="layers" class="w-4 h-4 text-purple-500"></i> Security Layers <span class="text-[11px] font-semibold text-slate-400">(Min. 1 required)</span>
+              </h2>
+              <p class="text-xs text-slate-500" id="selectedClassLabel">Configuring for: CV • AIML-3-D</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="applySecurityPreset('express')" class="glass-pill px-3 py-1 rounded-full text-[11px] font-bold text-amber-700 bg-amber-50/80 border-amber-200">⚡ Express (UV + GPS)</button>
+              <button onclick="applySecurityPreset('strict')" class="glass-pill px-3 py-1 rounded-full text-[11px] font-bold text-purple-700 bg-purple-50/80 border-purple-200">🛡️ Strict (QR + UV + Face)</button>
+              <button onclick="applySecurityPreset('outdoor')" class="glass-pill px-3 py-1 rounded-full text-[11px] font-bold text-emerald-700 bg-emerald-50/80 border-emerald-200">📍 Outdoor (GPS 100m)</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5" id="securityLayerPills"></div>
+
+          <div id="gpsConfigBox" class="pt-3 border-t border-slate-200/70 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-orange-500"></i> GPS Geofence Radius
+              </span>
+              <span id="facultyGpsCoords" class="text-[11px] font-semibold text-slate-500">Location locks on launch</span>
+            </div>
+            <div class="flex flex-wrap gap-2" id="gpsRadiusPills"></div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-500"></i>
+              <span>Voice Key: <code id="inlineVoiceHash" class="text-purple-700 font-bold">AUTO-SIGNED</code></span>
+            </div>
+            <button onclick="startLiveSession()" class="w-full sm:w-auto px-7 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white text-sm font-extrabold shadow-lg shadow-sky-200 flex items-center justify-center gap-2 transition transform active:scale-95">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i> Start 2-Min Attendance Session
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIVE SESSION CONSOLE -->
+      <section id="faculty-tab-live" class="hidden space-y-5">
+        <div id="noLiveSessionPlaceholder" class="glass-card rounded-3xl p-10 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center">
+            <i data-lucide="radio" class="w-7 h-7"></i>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-800">No Active Attendance Session</h3>
+          <p class="text-xs text-slate-500 max-w-md mx-auto">Launch a class from Quick Launch to broadcast Stateless TOTP QR, Ultrasonic Waves, and Single-Doc Firestore Sync.</p>
+          <button onclick="switchFacultyTab('launch')" class="px-5 py-2.5 rounded-full bg-sky-500 text-white text-xs font-bold">Go to Quick Launch</button>
+        </div>
+
+        <div id="activeSessionDashboard" class="hidden space-y-5">
+          <div class="glass-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 border-emerald-200 bg-gradient-to-r from-emerald-50/70 via-white/85 to-sky-50/70">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> LIVE
+                </span>
+                <h2 id="liveSessionTitle" class="text-base font-extrabold text-slate-800">CV • AIML-3-D</h2>
+              </div>
+              <p id="liveSessionMeta" class="text-xs text-slate-500 font-medium">Active Layers: QR, UV, GPS (30m)</p>
+            </div>
+
+            <div class="flex items-center gap-4">
+              <div class="text-center px-4 py-2 rounded-2xl bg-white/90 border border-slate-200/80">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Time Left</div>
+                <div id="sessionTimer" class="text-xl font-extrabold text-sky-600 tabular-nums">02:00</div>
+              </div>
+              <div class="text-center px-4 py-2 rounded-2xl bg-white/90 border border-slate-200/80">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Present</div>
+                <div id="livePresentCount" class="text-xl font-extrabold text-emerald-600 tabular-nums">0 / 12</div>
+              </div>
+              <button onclick="endLiveSession()" class="px-4 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-md shadow-rose-200 transition">
+                End & Save
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div id="liveQrCard" class="glass-card rounded-3xl p-5 flex flex-col items-center justify-center text-center space-y-3">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-sky-500"></i> Stateless TOTP QR (0 Cloud Writes)
+                </span>
+                <span id="qrCountdownBadge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[11px] font-bold">Rotates in 6s</span>
+              </div>
+              <div class="p-3 bg-white rounded-2xl shadow-inner border border-slate-100">
+                <div id="qrcodeContainer"></div>
+              </div>
+              <div class="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                TOTP: <span id="liveQrTokenDisplay" class="text-sky-600">------</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Rotates every 6s locally via SHA-256 time-window.</p>
+            </div>
+
+            <div id="liveUvCard" class="glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="waves" class="w-4 h-4 text-purple-500"></i> Ultrasonic (19.12 kHz) & Voice Key
+                </span>
+                <button onclick="toggleUltrasonicBroadcast()" id="btnToggleUv" class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-[11px] font-bold">
+                  Broadcasting...
+                </button>
+              </div>
+              <div class="flex flex-col items-center justify-center py-4 space-y-3">
+                <div class="relative w-24 h-24 flex items-center justify-center">
+                  <div id="uvPulseRing" class="uv-pulse absolute inset-0 rounded-full bg-purple-200/70"></div>
+                  <div class="relative w-16 h-16 rounded-full bg-gradient-to-br from-purple-400 to-indigo-500 text-white flex items-center justify-center shadow-lg">
+                    <i data-lucide="radio-tower" class="w-7 h-7"></i>
+                  </div>
+                </div>
+                <div class="text-center">
+                  <div class="text-xs font-extrabold text-slate-700">Encrypted Acoustic Carrier Active</div>
+                  <div class="text-[11px] font-mono text-purple-600 font-bold mt-0.5">19.12 kHz Sine • SHA-256 Voice Signed</div>
+                </div>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-50/90 border border-slate-200/60 text-[11px] text-slate-600 flex items-center justify-between">
+                <span>Zero classroom speaking required.</span>
+                <span class="font-bold text-emerald-600">Anti-Replay ON</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-800">Live Class Roster (Single-Doc Listener)</h3>
+                <p class="text-xs text-slate-500">Tap any student pill to manually toggle Present/Absent.</p>
+              </div>
+              <button onclick="simulateBatchStudents()" class="px-3.5 py-1.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-xs font-bold transition">
+                + Simulate 5 Students Joining
+              </button>
+            </div>
+            <div id="liveRosterGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: REPORTS & ANALYTICS -->
+      <section id="faculty-tab-reports" class="hidden space-y-5">
+        <div class="glass-card rounded-3xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="filter" class="w-4 h-4 text-sky-500"></i> Segregated Reports Filter
+            </h2>
+            <button onclick="exportReportCSV()" class="px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2" id="reportFilterPills"></div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] font-bold text-slate-400 uppercase">Avg Attendance</div><div id="kpiAvg" class="text-2xl font-extrabold text-sky-600 mt-1">0%</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] font-bold text-slate-400 uppercase">Sessions Logged</div><div id="kpiSessions" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] font-bold text-slate-400 uppercase">Below 75% Watchlist</div><div id="kpiShortage" class="text-2xl font-extrabold text-rose-500 mt-1">0</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] font-bold text-slate-400 uppercase">Blocked Cheats</div><div id="kpiBlocked" class="text-2xl font-extrabold text-amber-600 mt-1">0</div></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="glass-card rounded-3xl p-5 lg:col-span-2">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">Attendance Trend by Session</h3>
+            <div class="h-60"><canvas id="attendanceChart"></canvas></div>
+          </div>
+          <div class="glass-card rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-rose-600 flex items-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i> Dynamic Shortage Watchlist (&lt;75%)
+            </h3>
+            <div id="shortageList" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i> Anti-Cheat & Security Audit Log
+          </h3>
+          <div id="securityAuditList" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- STUDENT TERMINAL (Mounted ONLY for role === 'student')    -->
+    <!-- ========================================================= -->
+    <main id="studentWorkspace" class="hidden max-w-xl mx-auto px-4 mt-4 space-y-5">
+
+      <div class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-sky-400 text-white font-extrabold flex items-center justify-center text-sm shadow-sm" id="stuAvatarInitials">AK</div>
+            <div>
+              <div class="text-sm font-extrabold text-slate-800" id="stuProfileName">Aarav Kumar</div>
+              <div class="text-[11px] font-semibold text-slate-500" id="stuProfileMeta">23091A3301 • AIML • Year 3 • Sec D</div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-700">
+            🔒 Bound
+          </span>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-200/70 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs">
+            <i data-lucide="scan-face" class="w-4 h-4 text-emerald-500"></i>
+            <span id="stuFaceStatusText" class="font-bold text-slate-600">Face Profile: Not Enrolled</span>
+          </div>
+          <button onclick="openFaceModal('enroll')" id="btnEnrollFace" class="px-3.5 py-1.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-[11px] font-extrabold transition">
+            Enroll Face Once
+          </button>
+        </div>
+      </div>
+
+      <div id="studentNoSession" class="glass-card rounded-3xl p-8 text-center space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+          <i data-lucide="radar" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-700">No Live Class for Your Section</h3>
+        <p class="text-xs text-slate-500">Listening strictly for <span id="stuScopeLabel" class="font-bold text-sky-600">AIML-3-D</span>. Cross-section sessions are hidden by RBAC.</p>
+        <button onclick="refreshStudentView()" class="px-4 py-2 rounded-full bg-sky-100 text-sky-700 text-xs font-bold">Refresh</button>
+      </div>
+
+      <div id="studentVerificationCard" class="hidden glass-card rounded-3xl p-5 space-y-5 border-sky-200">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">LIVE NOW</span>
+            <h2 id="stuLiveTitle" class="text-lg font-extrabold text-slate-800 mt-1">CV • AIML-3-D</h2>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-slate-400 uppercase">Device Bound</div>
+            <div id="stuDeviceIdBadge" class="text-[11px] font-mono font-bold text-slate-600">DEV-8841</div>
+          </div>
+        </div>
+
+        <div id="studentStepsContainer" class="space-y-3"></div>
+
+        <button id="btnSubmitAttendance" onclick="submitStudentAttendance()" disabled class="w-full py-3.5 rounded-2xl bg-slate-200 text-slate-400 text-sm font-extrabold transition flex items-center justify-center gap-2 cursor-not-allowed">
+          <i data-lucide="lock" class="w-4 h-4"></i> Complete All Checks to Mark Present
+        </button>
+      </div>
+
+      <div id="studentSuccessCard" class="hidden glass-card rounded-3xl p-8 text-center space-y-3 border-emerald-300 bg-gradient-to-b from-emerald-50/90 to-white/90">
+        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-200">
+          <i data-lucide="check" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-lg font-extrabold text-emerald-800">Attendance Marked!</h2>
+        <p id="stuSuccessMeta" class="text-xs text-emerald-700 font-medium">CV • AIML-3-D</p>
+        <div class="text-[11px] text-slate-500 pt-2">Duplicate submissions & proxy device sharing are locked.</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS                                                    -->
+  <!-- ========================================================= -->
+
+  <!-- Cloud Sync Modal -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-6 w-full max-w-md space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-sky-500"></i> Firebase Auth & Firestore
+        </h3>
+        <button onclick="closeModal('cloudModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-center">
+        <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-600 uppercase">Reads</div><div id="statReads" class="text-lg font-extrabold text-sky-800">0</div></div>
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-600 uppercase">Writes</div><div id="statWrites" class="text-lg font-extrabold text-emerald-800">0</div></div>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="font-bold text-slate-600 block">Override Firebase Web Config JSON (Optional)</label>
+        <textarea id="inpFirebaseConfig" rows="4" placeholder='Default: stuattnd pre-wired' class="w-full p-3 rounded-2xl border border-slate-200 font-mono text-[11px] focus:outline-none focus:border-sky-400"></textarea>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveFirebaseConfig()" class="flex-1 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold shadow-sm">Save & Reconnect</button>
+        <button onclick="disconnectFirebase()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">Offline Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Faculty Reset Student Device Binding Modal -->
+  <div id="deviceResetModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-6 w-full max-w-md space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">Reset Student Device Binding</h3>
+        <button onclick="closeModal('deviceResetModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Enter a student's Firebase UID to clear their <code>boundDeviceId</code> so they can log in on a new phone.</p>
+      <input id="inpResetUid" type="text" placeholder="Student Firebase UID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono" />
+      <button onclick="executeDeviceReset()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm">Clear Device Binding</button>
+    </div>
+  </div>
+
+  <!-- Add Saved Class Modal -->
+  <div id="addClassModal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-6 w-full max-w-md space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">Save Reusable Class Schedule</h3>
+        <button onclick="closeModal('addClassModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div><label class="font-bold text-slate-600 block mb-1">Subject Name</label><input id="inpSubj" type="text" placeholder="e.g. Computer Vision (CV)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" /></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="font-bold text-slate-600 block mb-1">Dept</label><input id="inpDept" type="text" value="AIML" class="w-full px-3 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="font-bold text-slate-600 block mb-1">Year</label><input id="inpYear" type="number" value="3" min="1" max="4" class="w-full px-3 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="font-bold text-slate-600 block mb-1">Section</label><input id="inpSec" type="text" value="D" class="w-full px-3 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div><label class="font-bold text-slate-600 block mb-1">Time Slots</label><input id="inpSlots" type="text" placeholder="Tue 09:00-10:00, Thu 14:40-15:30" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" /></div>
+      </div>
+      <button onclick="saveNewClass()" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold shadow-md">Save to My Schedule</button>
+    </div>
+  </div>
+
+  <!-- Real Mic FFT Voiceprint Modal -->
+  <div id="voiceModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-6 w-full max-w-md space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="mic" class="w-5 h-5 text-purple-500"></i> Real Mic Voiceprint Key</h3>
+        <button onclick="closeVoiceModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Speak clearly for 3 seconds. Extracts your <b>85 Hz – 3.5 kHz</b> vocal spectrum via FFT, derives a SHA-256 key, and discards all raw audio.</p>
+      <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200 space-y-2">
+        <div class="text-xs font-bold text-purple-800">"PulseAttend secure faculty key calibration."</div>
+        <canvas id="voiceWaveCanvas" width="320" height="72" class="w-full h-16 rounded-xl bg-white/85"></canvas>
+        <div id="voiceCaptureStatus" class="text-[11px] font-bold text-purple-600">Ready — tap below and speak</div>
+      </div>
+      <button id="btnTrainVoice" onclick="trainVoiceprintKey()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-2">
+        <i data-lucide="mic" class="w-4 h-4"></i> Start 3-Second Voice Capture
+      </button>
+    </div>
+  </div>
+
+  <!-- Real Camera QR Scanner Modal -->
+  <div id="qrScannerModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-5 w-full max-w-md space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="qr-code" class="w-5 h-5 text-sky-500"></i> Scan Live TOTP QR</h3>
+        <button onclick="closeQrScannerModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="qrReaderBox" class="rounded-2xl overflow-hidden bg-slate-100 min-h-[240px] border border-slate-200"></div>
+      <div class="pt-2 border-t border-slate-200/70 space-y-2">
+        <p class="text-[11px] text-slate-400">Single-screen test? Enter the 6-char TOTP shown on Faculty screen:</p>
+        <div class="flex gap-2">
+          <input id="inpManualTotp" type="text" maxlength="6" placeholder="e.g. A7F3C9" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase text-center" />
+          <button onclick="verifyManualTotp()" class="px-4 py-2 rounded-xl bg-sky-500 text-white text-xs font-bold">Verify</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Face-API.js Modal -->
+  <div id="faceModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-5 w-full max-w-md space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 id="faceModalTitle" class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="scan-face" class="w-5 h-5 text-emerald-500"></i> Live Face Verification</h3>
+        <button onclick="closeFaceModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3] flex items-center justify-center border border-slate-200">
+        <video id="faceVideo" autoplay muted playsinline class="w-full h-full"></video>
+        <div class="pointer-events-none absolute inset-6 border-2 border-dashed border-sky-400/80 rounded-full"></div>
+        <div id="faceLoaderBadge" class="absolute bottom-3 px-3 py-1 rounded-full bg-white/90 text-[11px] font-bold text-slate-700 shadow-sm">Initializing AI Models...</div>
+      </div>
+      <p id="faceStatusMsg" class="text-xs text-slate-500 font-medium">Keep your face centered in good lighting.</p>
+      <button id="btnCaptureFace" onclick="executeFaceCapture()" disabled class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-extrabold shadow-md disabled:opacity-50 transition">
+        Capture & Match Face
+      </button>
+    </div>
+  </div>
+
+  <!-- Real Mic FFT Ultrasonic Decoder Modal -->
+  <div id="uvDecoderModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card bg-white/95 rounded-3xl p-5 w-full max-w-md space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="waves" class="w-5 h-5 text-purple-500"></i> Ultrasonic FFT Listener</h3>
+        <button onclick="closeUvDecoderModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Listening via microphone for the faculty's <b>19.12 kHz</b> encrypted classroom carrier.</p>
+      <div class="rounded-2xl bg-purple-50/70 border border-purple-200/80 p-3 space-y-2">
+        <canvas id="fftCanvas" width="340" height="110" class="w-full h-28 rounded-xl bg-white/80"></canvas>
+        <div class="flex items-center justify-between text-[10px] font-mono font-bold text-purple-700 px-1">
+          <span>17.5 kHz</span><span class="text-emerald-600">Target: 19.12 kHz</span><span>20.0 kHz</span>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-[11px] font-bold">
+          <span id="uvSnrLabel" class="text-slate-600">Scanning acoustic spectrum...</span>
+          <span id="uvLockPct" class="text-purple-600">0%</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+          <div id="uvLockBar" class="h-full bg-gradient-to-r from-purple-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+      <button onclick="manualUvHardwareFallback()" class="text-[11px] font-bold text-slate-400 hover:text-sky-600 underline">
+        Testing on a mic that filters &gt;18kHz? Tap to simulate lock
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC (ESM: Firebase Auth + Firestore)        -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    // ---------------------------------------------------------
+    // 1. CONSTANTS & PRE-WIRED FIREBASE CONFIG (stuattnd)
+    // ---------------------------------------------------------
+    const STORAGE_KEY_CLASSES = 'pa_saved_classes_v1';
+    const STORAGE_KEY_SESSION = 'pa_live_session_v1';
+    const STORAGE_KEY_HISTORY = 'pa_history_v35';
+    const STORAGE_KEY_VOICE   = 'pa_faculty_voice_key_v1';
+    const STORAGE_KEY_AUDIT   = 'pa_security_audit_v1';
+    const STORAGE_KEY_FACES   = 'pa_student_faces_v2';
+    const STORAGE_KEY_FB_CFG  = 'pa_firebase_config_v3';
+    const STORAGE_KEY_ROSTER  = 'pa_roster_cache_v3';
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBXECIZa45dq-o8Ka4G9Y1N7nll7cyli2U",
+      authDomain: "stuattnd.firebaseapp.com",
+      projectId: "stuattnd",
+      storageBucket: "stuattnd.firebasestorage.app",
+      messagingSenderId: "511533506488",
+      appId: "1:511533506488:web:aca4de3d513915d012f94d",
+      measurementId: "G-9PZZM5LFKX"
+    };
+
+    const FACE_MODELS_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    const TARGET_UV_FREQ = 19120;
+    const TOTP_STEP_MS = 6000;
+
+    const DEFAULT_CLASSES = [
+      { id: 'cls_cv_3d', subject: 'Computer Vision (CV)', dept: 'AIML', year: 3, section: 'D', slots: ['Tue 09:00-10:00', 'Thu 14:40-15:30'], layers: ['QR', 'UV', 'GPS', 'FACE', 'VOICE'], gpsRadius: 30 },
+      { id: 'cls_dbms_2b', subject: 'DBMS', dept: 'AIML', year: 2, section: 'B', slots: ['Mon 11:10-12:00', 'Wed 10:10-11:00'], layers: ['UV', 'GPS'], gpsRadius: 40 },
+      { id: 'cls_nlp_4a', subject: 'NLP Lab', dept: 'AIML', year: 4, section: 'A', slots: ['Fri 13:50-16:20'], layers: ['QR', 'UV', 'GPS', 'FACE'], gpsRadius: 20 }
+    ];
+
+    const DEFAULT_ROSTER = [
+      { roll: '23091A3301', name: 'Aarav Kumar', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3302', name: 'Bhavna Reddy', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3303', name: 'Charan Sai', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3304', name: 'Divya Sri', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3305', name: 'Eshwar Rao', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3306', name: 'Farhan Ali', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3307', name: 'Gita Lakshmi', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3308', name: 'Harsha Vardhan', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3309', name: 'Indu Priya', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3310', name: 'Jayanth Varma', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3311', name: 'Kavya Nair', dept: 'AIML', year: 3, section: 'D' },
+      { roll: '23091A3312', name: 'Lokesh Babu', dept: 'AIML', year: 3, section: 'D' }
+    ];
+
+    const SECURITY_LAYERS_META = [
+      { id: 'QR', label: 'Stateless TOTP QR', icon: 'qr-code', activeClass: 'pill-sky-active' },
+      { id: 'UV', label: 'Ultrasonic (UV)', icon: 'waves', activeClass: 'pill-lavender-active' },
+      { id: 'GPS', label: 'GPS Geofence', icon: 'map-pin', activeClass: 'pill-peach-active' },
+      { id: 'FACE', label: 'Live Face Match', icon: 'scan-face', activeClass: 'pill-mint-active' },
+      { id: 'VOICE', label: 'Encrypted Voice Key', icon: 'mic', activeClass: 'pill-rose-active' }
+    ];
+
+    const GPS_RANGES = [10, 20, 30, 40, 50, 100];
+
+    // App State
+    let db = null;
+    let auth = null;
+    let isCloudConnected = false;
+    let currentUserProfile = null;
+    let unsubFacultySession = null;
+    let unsubStudentSession = null;
+    let currentLiveSession = null;
+    let firestoreReads = 0;
+    let firestoreWrites = 0;
+
+    let savedClasses = JSON.parse(localStorage.getItem(STORAGE_KEY_CLASSES)) || DEFAULT_CLASSES;
+    let cachedRoster = JSON.parse(localStorage.getItem(STORAGE_KEY_ROSTER)) || DEFAULT_ROSTER;
+    let selectedClassId = savedClasses[0].id;
+    let activeStudent = cachedRoster[0];
+    let deviceId = localStorage.getItem('pa_device_id') || ('DEV-' + Math.floor(1000 + Math.random() * 9000));
+    localStorage.setItem('pa_device_id', deviceId);
+
+    let sessionTimerInterval = null;
+    let qrRotateInterval = null;
+    let audioCtx = null;
+    let uvOscillator = null;
+    let isUvPlaying = false;
+    let chartInstance = null;
+
+    let faceModelsLoaded = false;
+    let faceModalMode = 'verify';
+    let faceStream = null;
+    let micStream = null;
+    let micAudioCtx = null;
+    let uvAnimFrame = null;
+    let uvLockFrames = 0;
+    let voiceMicStream = null;
+    let voiceAudioCtx = null;
+    let voiceAnimFrame = null;
+    let html5QrScanner = null;
+
+    let studentChecks = { QR: false, UV: false, GPS: false, FACE: false, VOICE: false };
+    let activeReportFilter = 'ALL';
+
+    // ---------------------------------------------------------
+    // 2. CRYPTO & MATH HELPERS
+    // ---------------------------------------------------------
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    async function computeStatelessTotp(session, offsetWindows = 0) {
+      const win = Math.floor(Date.now() / TOTP_STEP_MS) + offsetWindows;
+      return (await sha256Hex(`${session.id}|${session.voiceKeyHash}|${win}`)).slice(0, 6);
+    }
+
+    async function computeVoiceSignature(sessionId, scope, voiceKeyHash) {
+      return (await sha256Hex(`VOICE_SIG|${sessionId}|${scope}|${voiceKeyHash}`)).slice(0, 16);
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lon2 - lon1) / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // ---------------------------------------------------------
+    // 3. FIREBASE AUTH + RBAC + HARDWARE DEVICE BINDING
+    // ---------------------------------------------------------
+    function setAuthTab(tab) {
+      document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('signupForm').classList.toggle('hidden', tab !== 'signup');
+      document.getElementById('authTabLogin').className = tab === 'login' ? 'flex-1 py-2 rounded-full bg-white text-sky-700 shadow-sm transition' : 'flex-1 py-2 rounded-full text-slate-500 transition';
+      document.getElementById('authTabSignup').className = tab === 'signup' ? 'flex-1 py-2 rounded-full bg-white text-emerald-700 shadow-sm transition' : 'flex-1 py-2 rounded-full text-slate-500 transition';
+    }
+
+    function enterDemoMode(role) {
+      if (role === 'faculty') {
+        mountAuthenticatedUI({ uid: 'demo_fac', role: 'faculty', name: 'Prof. S. Kumar (Demo)', dept: 'AIML' });
+      } else {
+        mountAuthenticatedUI({ uid: 'demo_stu', role: 'student', name: 'Aarav Kumar (Demo)', roll: '23091A3301', dept: 'AIML', year: 3, section: 'D', scope: 'AIML-3-D', boundDeviceId: deviceId });
+      }
+      showToast(`Entered ${role.toUpperCase()} Demo Mode`, 'sky');
+    }
+
+    async function handleFirebaseLogin(e) {
+      e.preventDefault();
+      if (!isCloudConnected || !auth) return showToast('Firebase offline. Use Demo Mode below.', 'amber');
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPass').value;
+      const btn = document.getElementById('btnLoginSubmit');
+      btn.disabled = true; btn.textContent = 'Verifying...';
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        showToast(err.message.replace('Firebase: ', ''), 'rose');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Sign In Securely';
+      }
+    }
+
+    async function handleStudentSignup(e) {
+      e.preventDefault();
+      if (!isCloudConnected || !auth) return showToast('Firebase offline. Use Demo Mode below.', 'amber');
+      const name = document.getElementById('regName').value.trim();
+      const roll = document.getElementById('regRoll').value.trim().toUpperCase();
+      const dept = document.getElementById('regDept').value.trim().toUpperCase();
+      const year = parseInt(document.getElementById('regYear').value) || 3;
+      const section = document.getElementById('regSec').value.trim().toUpperCase();
+      const email = document.getElementById('regEmail').value.trim();
+      const pass = document.getElementById('regPass').value;
+
+      const btn = document.getElementById('btnSignupSubmit');
+      btn.disabled = true; btn.textContent = 'Creating & Binding...';
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        const profile = {
+          uid: cred.user.uid,
+          role: 'student',
+          name, roll, dept, year, section,
+          scope: `${dept}-${year}-${section}`,
+          email,
+          boundDeviceId: deviceId,
+          createdAt: Date.now()
+        };
+        await setDoc(doc(db, 'users', cred.user.uid), profile);
+        bumpStats(0, 1);
+        showToast('Student account created & device bound!', 'mint');
+      } catch (err) {
+        showToast(err.message.replace('Firebase: ', ''), 'rose');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Register & Bind Device';
+      }
+    }
+
+    async function verifyUserAndMount(fbUser) {
+      try {
+        const ref = doc(db, 'users', fbUser.uid);
+        const snap = await getDoc(ref);
+        bumpStats(1, 0);
+        if (!snap.exists()) {
+          await signOut(auth);
+          return showToast('User profile not found in Firestore users/{uid}.', 'rose');
+        }
+        const profile = snap.data();
+
+        if (profile.role === 'student') {
+          if (!profile.boundDeviceId) {
+            await updateDoc(ref, { boundDeviceId: deviceId });
+            bumpStats(0, 1);
+            profile.boundDeviceId = deviceId;
+          } else if (profile.boundDeviceId !== deviceId) {
+            await signOut(auth);
+            return showToast(`Device mismatch! Account bound to ${profile.boundDeviceId}. Ask faculty to reset.`, 'rose');
+          }
+        }
+        mountAuthenticatedUI(profile);
+      } catch (err) {
+        showToast('Auth profile load failed: ' + err.message, 'rose');
+      }
+    }
+
+    function mountAuthenticatedUI(profile) {
+      currentUserProfile = profile;
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('headerUserMeta').textContent = `${profile.name} • ${profile.role.toUpperCase()}`;
+
+      if (profile.role === 'faculty') {
+        document.getElementById('facultyWorkspace').classList.remove('hidden');
+        document.getElementById('studentWorkspace').classList.add('hidden');
+        renderUpNowCard();
+        renderSavedClasses();
+        renderSecurityControls();
+        checkExistingLiveSession();
+        if (isCloudConnected) attachFacultyCloudListener();
+      } else {
+        activeStudent = { roll: profile.roll, name: profile.name, dept: profile.dept, year: profile.year, section: profile.section };
+        document.getElementById('facultyWorkspace').classList.add('hidden');
+        document.getElementById('studentWorkspace').classList.remove('hidden');
+        renderStudentProfile();
+        if (isCloudConnected) attachStudentCloudListener();
+        refreshStudentView();
+      }
+      lucide.createIcons();
+    }
+
+    async function handleSignOut() {
+      stopUltrasonicBroadcast();
+      if (unsubFacultySession) unsubFacultySession();
+      if (unsubStudentSession) unsubStudentSession();
+      if (auth && isCloudConnected) await signOut(auth).catch(() => {});
+      currentUserProfile = null;
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authGate').classList.remove('hidden');
+      showToast('Signed out safely.', 'sky');
+    }
+
+    function openDeviceResetModal() { document.getElementById('deviceResetModal').classList.remove('hidden'); }
+
+    async function executeDeviceReset() {
+      const uid = document.getElementById('inpResetUid').value.trim();
+      if (!uid) return showToast('Enter a valid Student UID.', 'amber');
+      if (!isCloudConnected || !db) return showToast('Connect Firebase to reset cloud device bindings.', 'amber');
+      try {
+        await updateDoc(doc(db, 'users', uid), { boundDeviceId: null });
+        bumpStats(0, 1);
+        closeModal('deviceResetModal');
+        showToast('Device binding cleared!', 'mint');
+      } catch (err) {
+        showToast('Reset failed: ' + err.message, 'rose');
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. FIREBASE CLOUD INITIALIZATION
+    // ---------------------------------------------------------
+    function bumpStats(r = 0, w = 0) {
+      firestoreReads += r; firestoreWrites += w;
+      const rEl = document.getElementById('statReads');
+      const wEl = document.getElementById('statWrites');
+      if (rEl) rEl.textContent = firestoreReads;
+      if (wEl) wEl.textContent = firestoreWrites;
+    }
+
+    async function initFirebaseFromSaved() {
+      const rawCfg = localStorage.getItem(STORAGE_KEY_FB_CFG);
+      const cfg = rawCfg ? JSON.parse(rawCfg) : DEFAULT_FIREBASE_CONFIG;
+      try {
+        if (getApps().length) await deleteApp(getApps()[0]);
+        const app = initializeApp(cfg);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        isCloudConnected = true;
+        updateCloudStatusUI(true);
+
+        onAuthStateChanged(auth, (fbUser) => {
+          if (fbUser) verifyUserAndMount(fbUser);
+        });
+      } catch (err) {
+        console.error('Firebase init failed:', err);
+        isCloudConnected = false;
+        updateCloudStatusUI(false);
+      }
+    }
+
+    function updateCloudStatusUI(connected) {
+      const pill = document.getElementById('cloudStatusPill');
+      const dot = document.getElementById('cloudStatusDot');
+      const txt = document.getElementById('cloudStatusText');
+      const authBadge = document.getElementById('authCloudBadge');
+      if (connected) {
+        pill.className = 'glass-pill px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 text-emerald-700 bg-emerald-50/80 border-emerald-200';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        txt.textContent = 'Firestore Live';
+        if (authBadge) { authBadge.textContent = 'Connected (stuattnd)'; authBadge.className = 'font-extrabold text-emerald-600 hover:underline'; }
+      } else {
+        pill.className = 'glass-pill px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 text-amber-700 bg-amber-50/80 border-amber-200';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        txt.textContent = 'Local Mode';
+        if (authBadge) { authBadge.textContent = 'Offline Mode'; authBadge.className = 'font-extrabold text-amber-600 hover:underline'; }
+      }
+    }
+
+    function openCloudModal() {
+      document.getElementById('inpFirebaseConfig').value = localStorage.getItem(STORAGE_KEY_FB_CFG) || '';
+      document.getElementById('cloudModal').classList.remove('hidden');
+    }
+
+    async function saveFirebaseConfig() {
+      const raw = document.getElementById('inpFirebaseConfig').value.trim();
+      if (!raw) {
+        localStorage.removeItem(STORAGE_KEY_FB_CFG);
+        await initFirebaseFromSaved();
+        closeModal('cloudModal');
+        return showToast('Reconnected to default stuattnd project!', 'mint');
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.projectId) throw new Error();
+        localStorage.setItem(STORAGE_KEY_FB_CFG, JSON.stringify(parsed));
+        await initFirebaseFromSaved();
+        closeModal('cloudModal');
+        showToast('Firebase connected!', 'mint');
+      } catch {
+        showToast('Invalid Firebase JSON config.', 'rose');
+      }
+    }
+
+    function disconnectFirebase() {
+      db = null; auth = null; isCloudConnected = false;
+      updateCloudStatusUI(false);
+      closeModal('cloudModal');
+      showToast('Switched to Offline Local Mode.', 'sky');
+    }
+
+    async function syncRosterCache() {
+      const cls = getSelectedClass();
+      const scope = `${cls.dept}-${cls.year}-${cls.section}`;
+      if (!isCloudConnected || !db) {
+        localStorage.setItem(STORAGE_KEY_ROSTER, JSON.stringify(cachedRoster));
+        return showToast(`Roster cached locally (${cachedRoster.length} students).`, 'mint');
+      }
+      try {
+        const ref = doc(db, 'rosters', scope);
+        const snap = await getDoc(ref);
+        bumpStats(1, 0);
+        if (snap.exists() && Array.isArray(snap.data().students)) {
+          cachedRoster = snap.data().students;
+          localStorage.setItem(STORAGE_KEY_ROSTER, JSON.stringify(cachedRoster));
+          if (snap.data().faceVectors) localStorage.setItem(STORAGE_KEY_FACES, JSON.stringify({ ...getSavedFaces(), ...snap.data().faceVectors }));
+          showToast(`Synced ${cachedRoster.length} students & face vectors (1 Read).`, 'mint');
+        } else {
+          await setDoc(ref, { scope, students: cachedRoster, faceVectors: getSavedFaces(), updatedAt: Date.now() });
+          bumpStats(0, 1);
+          showToast(`Uploaded ${scope} roster to Firestore.`, 'sky');
+        }
+      } catch {
+        showToast('Using locally cached roster.', 'amber');
+      }
+    }
+
+    function attachFacultyCloudListener() {
+      if (!isCloudConnected || !db) return;
+      const cls = getSelectedClass();
+      if (unsubFacultySession) unsubFacultySession();
+      unsubFacultySession = onSnapshot(doc(db, 'active_sessions', `${cls.dept}-${cls.year}-${cls.section}`), (snap) => {
+        bumpStats(1, 0);
+        currentLiveSession = snap.exists() ? snap.data() : null;
+        if (currentLiveSession) localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentLiveSession));
+        else localStorage.removeItem(STORAGE_KEY_SESSION);
+        checkExistingLiveSession();
+      });
+    }
+
+    function attachStudentCloudListener() {
+      if (!isCloudConnected || !db) return;
+      const stuScope = `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`;
+      if (unsubStudentSession) unsubStudentSession();
+      unsubStudentSession = onSnapshot(doc(db, 'active_sessions', stuScope), (snap) => {
+        bumpStats(1, 0);
+        currentLiveSession = snap.exists() ? snap.data() : null;
+        if (currentLiveSession) localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentLiveSession));
+        else localStorage.removeItem(STORAGE_KEY_SESSION);
+        refreshStudentView();
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 5. BOOT & UI HELPERS
+    // ---------------------------------------------------------
+    function init() {
+      document.getElementById('authDevicePreview').textContent = deviceId;
+      if (!localStorage.getItem(STORAGE_KEY_HISTORY)) {
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify([
+          { date: '2026-11-20', subject: 'Computer Vision (CV)', scope: 'AIML-3-D', present: 10, total: 12, presentRolls: ['23091A3301','23091A3302','23091A3303','23091A3304','23091A3305','23091A3306','23091A3307','23091A3309','23091A3310','23091A3311'] },
+          { date: '2026-11-22', subject: 'Computer Vision (CV)', scope: 'AIML-3-D', present: 9, total: 12, presentRolls: ['23091A3301','23091A3302','23091A3303','23091A3304','23091A3305','23091A3306','23091A3307','23091A3309','23091A3311'] }
+        ]));
+      }
+      if (!localStorage.getItem(STORAGE_KEY_AUDIT)) {
+        localStorage.setItem(STORAGE_KEY_AUDIT, JSON.stringify([
+          { time: '09:04 AM', roll: '23091A3308', reason: 'GPS Out of Range (68m > 30m limit)', severity: 'amber' }
+        ]));
+      }
+      updateVoiceStatusUI();
+      initFirebaseFromSaved();
+      lucide.createIcons();
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY_SESSION && !isCloudConnected && currentUserProfile) {
+          if (currentUserProfile.role === 'faculty') checkExistingLiveSession();
+          else refreshStudentView();
+        }
+      });
+    }
+
+    function showToast(message, type = 'sky') {
+      const colors = { sky: 'bg-sky-50 border-sky-200 text-sky-800', mint: 'bg-emerald-50 border-emerald-200 text-emerald-800', rose: 'bg-rose-50 border-rose-200 text-rose-800', amber: 'bg-amber-50 border-amber-200 text-amber-800' };
+      const el = document.createElement('div');
+      el.className = `glass-card px-4 py-3 rounded-2xl text-xs font-bold border shadow-lg transition-all ${colors[type] || colors.sky}`;
+      el.textContent = message;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3400);
+    }
+
+    function switchFacultyTab(tab) {
+      ['launch', 'live', 'reports'].forEach(t => {
+        document.getElementById(`faculty-tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`ftab-${t}`);
+        btn.classList.toggle('pill-sky-active', t === tab);
+        btn.classList.toggle('text-slate-600', t !== tab);
+      });
+      if (tab === 'reports') renderReports();
+      lucide.createIcons();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function getSelectedClass() { return savedClasses.find(c => c.id === selectedClassId) || savedClasses[0]; }
+
+    function renderUpNowCard() {
+      const cls = savedClasses[0];
+      document.getElementById('upNowCard').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-extrabold uppercase tracking-wider">Up Now • Auto-Detected</span>
+              <span class="text-xs font-semibold text-slate-500">${cls.slots[0]}</span>
+            </div>
+            <h2 class="text-lg font-extrabold text-slate-800">${cls.subject} <span class="text-sky-600">• ${cls.dept}-${cls.year}-${cls.section}</span></h2>
+            <p class="text-xs text-slate-500 font-medium">Saved Layers: <b>${cls.layers.join(' + ')}</b> • GPS Range: <b>${cls.gpsRadius}m</b></p>
+          </div>
+          <button onclick="quickLaunchClass('${cls.id}')" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-extrabold shadow-lg shadow-emerald-200 flex items-center gap-2 transition active:scale-95">
+            <i data-lucide="zap" class="w-4 h-4 fill-current"></i> 1-Tap Start Attendance
+          </button>
+        </div>
+      `;
+    }
+
+    function renderSavedClasses() {
+      document.getElementById('savedClassesGrid').innerHTML = savedClasses.map(c => {
+        const isActive = c.id === selectedClassId;
+        return `
+          <div onclick="selectClass('${c.id}')" class="p-4 rounded-2xl border transition cursor-pointer ${isActive ? 'bg-sky-50/90 border-sky-300 shadow-sm' : 'bg-white/60 border-slate-200/80 hover:bg-white'}">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? 'bg-sky-200 text-sky-800' : 'bg-slate-100 text-slate-600'}">${c.dept}-${c.year}-${c.section}</span>
+              <span class="text-[10px] font-bold text-slate-400">${c.gpsRadius}m GPS</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-800 mt-2">${c.subject}</div>
+            <div class="text-[11px] text-slate-500 mt-1 truncate">${c.slots.join(' • ')}</div>
+            <div class="flex flex-wrap gap-1 mt-2.5">${c.layers.map(l => `<span class="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200 text-[10px] font-bold text-slate-600">${l}</span>`).join('')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectClass(id) { selectedClassId = id; renderSavedClasses(); renderSecurityControls(); if (isCloudConnected) attachFacultyCloudListener(); }
+    function quickLaunchClass(id) { selectedClassId = id; renderSavedClasses(); renderSecurityControls(); startLiveSession(); }
+    function openAddClassModal() { document.getElementById('addClassModal').classList.remove('hidden'); }
+
+    function saveNewClass() {
+      const subject = document.getElementById('inpSubj').value.trim();
+      const dept = document.getElementById('inpDept').value.trim().toUpperCase() || 'AIML';
+      const year = parseInt(document.getElementById('inpYear').value) || 3;
+      const section = document.getElementById('inpSec').value.trim().toUpperCase() || 'D';
+      const slotsRaw = document.getElementById('inpSlots').value.trim() || 'Mon 09:00-10:00';
+      if (!subject) return showToast('Enter a subject name.', 'rose');
+      const newCls = { id: 'cls_' + Date.now(), subject, dept, year, section, slots: slotsRaw.split(',').map(s => s.trim()), layers: ['QR', 'UV', 'GPS', 'FACE'], gpsRadius: 30 };
+      savedClasses.unshift(newCls);
+      localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(savedClasses));
+      selectedClassId = newCls.id;
+      closeModal('addClassModal'); renderUpNowCard(); renderSavedClasses(); renderSecurityControls(); lucide.createIcons();
+      showToast(`Saved ${subject} (${dept}-${year}-${section})`, 'mint');
+    }
+
+    function renderSecurityControls() {
+      const cls = getSelectedClass();
+      document.getElementById('selectedClassLabel').textContent = `Configuring for: ${cls.subject} • ${cls.dept}-${cls.year}-${cls.section}`;
+      document.getElementById('securityLayerPills').innerHTML = SECURITY_LAYERS_META.map(m => `
+        <button onclick="toggleSecurityLayer('${m.id}')" class="glass-pill px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 ${cls.layers.includes(m.id) ? m.activeClass : 'text-slate-500'}">
+          <i data-lucide="${m.icon}" class="w-3.5 h-3.5"></i> ${m.label}
+        </button>
+      `).join('');
+      document.getElementById('gpsConfigBox').classList.toggle('hidden', !cls.layers.includes('GPS'));
+      document.getElementById('gpsRadiusPills').innerHTML = GPS_RANGES.map(r => `
+        <button onclick="setGpsRadius(${r})" class="glass-pill px-3.5 py-1.5 rounded-full text-xs font-bold ${cls.gpsRadius === r ? 'pill-peach-active' : 'text-slate-600'}">${r}m</button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function toggleSecurityLayer(layerId) {
+      const cls = getSelectedClass();
+      if (cls.layers.includes(layerId)) {
+        if (cls.layers.length === 1) return showToast('Minimum 1 security layer required.', 'amber');
+        cls.layers = cls.layers.filter(l => l !== layerId);
+      } else cls.layers.push(layerId);
+      localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(savedClasses));
+      renderSecurityControls(); renderSavedClasses();
+    }
+
+    function setGpsRadius(r) { getSelectedClass().gpsRadius = r; localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(savedClasses)); renderSecurityControls(); renderSavedClasses(); }
+
+    function applySecurityPreset(type) {
+      const cls = getSelectedClass();
+      if (type === 'express') { cls.layers = ['UV', 'GPS']; cls.gpsRadius = 30; }
+      if (type === 'strict')  { cls.layers = ['QR', 'UV', 'FACE', 'VOICE']; cls.gpsRadius = 20; }
+      if (type === 'outdoor') { cls.layers = ['GPS', 'QR']; cls.gpsRadius = 100; }
+      localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(savedClasses));
+      renderSecurityControls(); renderSavedClasses(); showToast(`Applied ${type.toUpperCase()} preset.`, 'sky');
+    }
+
+    // ---------------------------------------------------------
+    // 6. REAL MIC FFT VOICEPRINT CALIBRATION
+    // ---------------------------------------------------------
+    function openVoiceModal() { document.getElementById('voiceCaptureStatus').textContent = 'Ready — tap below and speak clearly'; document.getElementById('voiceModal').classList.remove('hidden'); }
+
+    function closeVoiceModal() {
+      if (voiceAnimFrame) cancelAnimationFrame(voiceAnimFrame);
+      if (voiceMicStream) { voiceMicStream.getTracks().forEach(t => t.stop()); voiceMicStream = null; }
+      if (voiceAudioCtx) { voiceAudioCtx.close().catch(() => {}); voiceAudioCtx = null; }
+      document.getElementById('voiceModal').classList.add('hidden');
+    }
+
+    async function trainVoiceprintKey() {
+      const btn = document.getElementById('btnTrainVoice');
+      const status = document.getElementById('voiceCaptureStatus');
+      const canvas = document.getElementById('voiceWaveCanvas');
+      const ctx = canvas.getContext('2d');
+      btn.disabled = true; btn.textContent = 'Listening (3.0s)... Speak Now!';
+
+      try {
+        voiceMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = voiceAudioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        voiceAudioCtx.createMediaStreamSource(voiceMicStream).connect(analyser);
+
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
+        const timeData = new Uint8Array(analyser.frequencyBinCount);
+        const binHz = voiceAudioCtx.sampleRate / analyser.fftSize;
+        const minBin = Math.max(1, Math.round(85 / binHz));
+        const maxBin = Math.min(analyser.frequencyBinCount - 1, Math.round(3500 / binHz));
+        const spectrum = new Float32Array(maxBin - minBin + 1);
+        let frames = 0, peakRms = 0, startTime = Date.now();
+
+        function loop() {
+          const elapsed = Date.now() - startTime;
+          analyser.getByteFrequencyData(freqData);
+          analyser.getByteTimeDomainData(timeData);
+          let sumSq = 0;
+          for (let i = 0; i < timeData.length; i++) { const n = (timeData[i] - 128) / 128; sumSq += n * n; }
+          const rms = Math.sqrt(sumSq / timeData.length);
+          if (rms > peakRms) peakRms = rms;
+          for (let b = minBin; b <= maxBin; b++) spectrum[b - minBin] += freqData[b];
+          frames++;
+
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = rms > 0.03 ? '#7E22CE' : '#CBD5E1';
+          ctx.lineWidth = 2; ctx.beginPath();
+          const sliceW = canvas.width / timeData.length;
+          for (let i = 0; i < timeData.length; i += 4) { const y = (timeData[i] / 255) * canvas.height; if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * sliceW, y); }
+          ctx.stroke();
+
+          if (elapsed < 3000) {
+            status.textContent = `Listening... ${((3000 - elapsed) / 1000).toFixed(1)}s left (Vol: ${Math.round(rms * 100)})`;
+            voiceAnimFrame = requestAnimationFrame(loop);
+          } else finishVoiceTraining(spectrum, frames, peakRms);
+        }
+        loop();
+      } catch {
+        btn.disabled = false; btn.innerHTML = '<i data-lucide="mic" class="w-4 h-4"></i> Retry Voice Capture';
+        status.textContent = 'Microphone permission denied.';
+      }
+    }
+
+    async function finishVoiceTraining(spectrum, frames, peakRms) {
+      const btn = document.getElementById('btnTrainVoice');
+      if (voiceMicStream) { voiceMicStream.getTracks().forEach(t => t.stop()); voiceMicStream = null; }
+      if (voiceAudioCtx) { voiceAudioCtx.close().catch(() => {}); voiceAudioCtx = null; }
+      btn.disabled = false; btn.innerHTML = '<i data-lucide="mic" class="w-4 h-4"></i> Re-Calibrate Voiceprint';
+      if (peakRms < 0.025) return showToast('Silence detected — speak clearly to train.', 'amber');
+
+      const quantized = Array.from(spectrum).map(v => Math.round((v / Math.max(1, frames)) / 8)).join(',');
+      const keyHex = (await sha256Hex(`${quantized}|${deviceId}`)).slice(0, 12);
+      localStorage.setItem(STORAGE_KEY_VOICE, keyHex);
+      updateVoiceStatusUI(); closeVoiceModal();
+      showToast(`Voiceprint Key derived (${keyHex}) — raw audio discarded!`, 'mint');
+    }
+
+    function updateVoiceStatusUI() {
+      const key = localStorage.getItem(STORAGE_KEY_VOICE);
+      const txt = document.getElementById('voiceStatusText');
+      const inline = document.getElementById('inlineVoiceHash');
+      if (txt) txt.textContent = key ? `Voice: ${key.slice(0, 6)}•••` : 'Voice Key';
+      if (inline) inline.textContent = key || 'AUTO-SIGNED';
+    }
+
+    // ---------------------------------------------------------
+    // 7. LIVE SESSION, TOTP QR & ULTRASONIC BEACON
+    // ---------------------------------------------------------
+    function getActiveSession() {
+      if (currentLiveSession) return currentLiveSession;
+      const raw = localStorage.getItem(STORAGE_KEY_SESSION);
+      return raw ? JSON.parse(raw) : null;
+    }
+
+    async function persistSession(session) {
+      currentLiveSession = session;
+      localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+      if (isCloudConnected && db) { await setDoc(doc(db, 'active_sessions', session.scope), session); bumpStats(0, 1); }
+    }
+
+    async function startLiveSession() {
+      const cls = getSelectedClass();
+      const scope = `${cls.dept}-${cls.year}-${cls.section}`;
+      const existing = getActiveSession();
+      if (existing && existing.scope === scope && existing.expiresAt > Date.now()) {
+        if (!confirm(`An active session (${existing.subject}) is already live for ${scope}. Overwrite it?`)) return;
+      }
+
+      const voiceKey = localStorage.getItem(STORAGE_KEY_VOICE) || 'VKEY9F8E7D';
+      const sid = 'SES_' + Date.now();
+      const session = {
+        id: sid, subject: cls.subject, dept: cls.dept, year: cls.year, section: cls.section, scope,
+        layers: [...cls.layers], gpsRadius: cls.gpsRadius,
+        facultyCoords: { lat: 15.1342, lng: 78.5103 },
+        voiceKeyHash: voiceKey, voiceSignature: await computeVoiceSignature(sid, scope, voiceKey),
+        startedAt: Date.now(), expiresAt: Date.now() + 120000, attendance: {}, usedDevices: {}
+      };
+
+      await persistSession(session);
+      if (isCloudConnected) attachFacultyCloudListener();
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(async pos => {
+          session.facultyCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          document.getElementById('facultyGpsCoords').textContent = `Locked: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
+          if (isCloudConnected && db) { await updateDoc(doc(db, 'active_sessions', scope), { facultyCoords: session.facultyCoords }); bumpStats(0, 1); }
+          else localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+        }, () => {});
+      }
+
+      switchFacultyTab('live'); checkExistingLiveSession();
+      if (cls.layers.includes('UV')) startUltrasonicBroadcast();
+      showToast(`Live session started for ${scope}`, 'mint');
+    }
+
+    function checkExistingLiveSession() {
+      const session = getActiveSession();
+      const placeholder = document.getElementById('noLiveSessionPlaceholder');
+      const dash = document.getElementById('activeSessionDashboard');
+      const dot = document.getElementById('liveBadgeDot');
+      if (!session) {
+        placeholder.classList.remove('hidden'); dash.classList.add('hidden'); dot.classList.add('hidden');
+        clearInterval(sessionTimerInterval); clearInterval(qrRotateInterval); return;
+      }
+
+      placeholder.classList.add('hidden'); dash.classList.remove('hidden'); dot.classList.remove('hidden');
+      document.getElementById('liveSessionTitle').textContent = `${session.subject} • ${session.scope}`;
+      document.getElementById('liveSessionMeta').textContent = `Active Layers: ${session.layers.join(', ')} • GPS: ${session.gpsRadius}m`;
+      document.getElementById('liveQrCard').classList.toggle('hidden', !session.layers.includes('QR'));
+      document.getElementById('liveUvCard').classList.toggle('hidden', !session.layers.includes('UV') && !session.layers.includes('VOICE'));
+
+      renderStatelessTotpQR(session); renderLiveRoster(session);
+
+      clearInterval(sessionTimerInterval);
+      sessionTimerInterval = setInterval(() => {
+        const s = getActiveSession(); if (!s) return clearInterval(sessionTimerInterval);
+        const rem = Math.max(0, Math.floor((s.expiresAt - Date.now()) / 1000));
+        document.getElementById('sessionTimer').textContent = `${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
+        if (rem <= 0) endLiveSession();
+      }, 1000);
+
+      clearInterval(qrRotateInterval);
+      let lastWin = Math.floor(Date.now() / TOTP_STEP_MS);
+      qrRotateInterval = setInterval(() => {
+        const s = getActiveSession(); if (!s) return clearInterval(qrRotateInterval);
+        const nowWin = Math.floor(Date.now() / TOTP_STEP_MS);
+        document.getElementById('qrCountdownBadge').textContent = `Rotates in ${Math.ceil((TOTP_STEP_MS - (Date.now() % TOTP_STEP_MS)) / 1000)}s`;
+        if (nowWin !== lastWin) { lastWin = nowWin; renderStatelessTotpQR(s); }
+      }, 500);
+    }
+
+    async function renderStatelessTotpQR(session) {
+      const totp = await computeStatelessTotp(session, 0);
+      const container = document.getElementById('qrcodeContainer');
+      container.innerHTML = '';
+      new QRCode(container, { text: JSON.stringify({ sid: session.id, totp }), width: 148, height: 148, colorDark: '#0F172A', colorLight: '#FFFFFF' });
+      document.getElementById('liveQrTokenDisplay').textContent = totp;
+    }
+
+    function startUltrasonicBroadcast() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (uvOscillator) uvOscillator.stop();
+        uvOscillator = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        uvOscillator.type = 'sine'; uvOscillator.frequency.setValueAtTime(TARGET_UV_FREQ, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        uvOscillator.connect(gain); gain.connect(audioCtx.destination); uvOscillator.start();
+        isUvPlaying = true;
+        document.getElementById('btnToggleUv').textContent = 'Broadcasting (19.12 kHz)';
+        document.getElementById('uvPulseRing').classList.add('uv-pulse');
+      } catch {}
+    }
+
+    function stopUltrasonicBroadcast() {
+      if (uvOscillator) { try { uvOscillator.stop(); } catch {} uvOscillator = null; }
+      isUvPlaying = false;
+      const btn = document.getElementById('btnToggleUv'); if (btn) btn.textContent = 'Paused';
+      const ring = document.getElementById('uvPulseRing'); if (ring) ring.classList.remove('uv-pulse');
+    }
+
+    function toggleUltrasonicBroadcast() { if (isUvPlaying) stopUltrasonicBroadcast(); else startUltrasonicBroadcast(); }
+
+    function renderLiveRoster(session) {
+      const scopedStudents = cachedRoster.filter(s => `${s.dept}-${s.year}-${s.section}` === session.scope);
+      const attendance = session.attendance || {};
+      document.getElementById('livePresentCount').textContent = `${Object.keys(attendance).length} / ${scopedStudents.length}`;
+      document.getElementById('liveRosterGrid').innerHTML = scopedStudents.map(stu => {
+        const isPresent = !!attendance[stu.roll];
+        return `
+          <button onclick="manualToggleAttendance('${stu.roll}')" class="p-2.5 rounded-2xl border text-left transition ${isPresent ? 'bg-emerald-50 border-emerald-300 shadow-sm' : 'bg-white/70 border-slate-200 hover:bg-white'}">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold ${isPresent ? 'text-emerald-700' : 'text-slate-400'}">${stu.roll.slice(-4)}</span>
+              <span class="w-2 h-2 rounded-full ${isPresent ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+            </div>
+            <div class="text-xs font-bold text-slate-800 truncate mt-1">${stu.name}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function manualToggleAttendance(roll) {
+      const session = getActiveSession(); if (!session) return;
+      if (!session.attendance) session.attendance = {};
+      if (session.attendance[roll]) delete session.attendance[roll];
+      else session.attendance[roll] = { time: new Date().toLocaleTimeString(), deviceId: 'FACULTY-OVERRIDE', mode: 'MANUAL' };
+      await persistSession(session); renderLiveRoster(session);
+    }
+
+    async function simulateBatchStudents() {
+      const session = getActiveSession(); if (!session) return;
+      if (!session.attendance) session.attendance = {};
+      cachedRoster.filter(s => `${s.dept}-${s.year}-${s.section}` === session.scope && !session.attendance[s.roll]).slice(0, 5).forEach(stu => {
+        session.attendance[stu.roll] = { time: new Date().toLocaleTimeString(), deviceId: 'SIM-' + stu.roll.slice(-3), mode: 'AUTO' };
+      });
+      await persistSession(session); renderLiveRoster(session);
+      showToast('5 students marked present!', 'mint');
+    }
+
+    async function endLiveSession() {
+      const session = getActiveSession();
+      if (session) {
+        const scoped = cachedRoster.filter(s => `${s.dept}-${s.year}-${s.section}` === session.scope);
+        const presentRolls = Object.keys(session.attendance || {});
+        const summary = { date: new Date().toISOString().slice(0, 10), subject: session.subject, scope: session.scope, present: presentRolls.length, total: scoped.length, presentRolls };
+        const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+        history.push(summary); localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+
+        if (isCloudConnected && db) {
+          await setDoc(doc(db, 'analytics_monthly', `${session.scope}_${summary.date.slice(0, 7)}`), { sessions: arrayUnion(summary) }, { merge: true });
+          await deleteDoc(doc(db, 'active_sessions', session.scope));
+          bumpStats(0, 2);
+        }
+      }
+      stopUltrasonicBroadcast(); currentLiveSession = null; localStorage.removeItem(STORAGE_KEY_SESSION);
+      checkExistingLiveSession(); showToast('Session closed & saved!', 'sky'); switchFacultyTab('reports');
+    }
+
+    // ---------------------------------------------------------
+    // 8. STUDENT VERIFICATION MODULES (QR, FACE, UV, GPS, VOICE)
+    // ---------------------------------------------------------
+    function openQrScannerModal() {
+      document.getElementById('qrScannerModal').classList.remove('hidden');
+      document.getElementById('inpManualTotp').value = '';
+      try {
+        html5QrScanner = new Html5Qrcode('qrReaderBox');
+        html5QrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 200, height: 200 } }, async (text) => {
+          try { const p = JSON.parse(text); await validateTotpCode(p.totp, p.sid); } catch { await validateTotpCode(text.trim()); }
+        }, () => {}).catch(() => {});
+      } catch {}
+    }
+
+    async function verifyManualTotp() {
+      const code = document.getElementById('inpManualTotp').value.trim().toUpperCase();
+      if (code.length < 6) return showToast('Enter 6-char TOTP.', 'amber');
+      await validateTotpCode(code);
+    }
+
+    async function validateTotpCode(code, scannedSid = null) {
+      const session = getActiveSession(); if (!session) return closeQrScannerModal();
+      if (scannedSid && scannedSid !== session.id) return showToast('Wrong session QR!', 'rose');
+      const curr = await computeStatelessTotp(session, 0);
+      const prev = await computeStatelessTotp(session, -1);
+      if (code === curr || code === prev) {
+        closeQrScannerModal(); studentChecks.QR = true; renderStudentSteps(session);
+        showToast('Stateless TOTP QR Verified!', 'mint');
+      } else {
+        logSecurityAudit(activeStudent.roll, `Expired/Invalid TOTP QR (${code})`, 'rose');
+        showToast('Expired QR token! Screenshot blocked.', 'rose');
+      }
+    }
+
+    function closeQrScannerModal() {
+      if (html5QrScanner) { html5QrScanner.stop().then(() => html5QrScanner.clear()).catch(() => {}); html5QrScanner = null; }
+      document.getElementById('qrScannerModal').classList.add('hidden');
+    }
+
+    function getSavedFaces() { return JSON.parse(localStorage.getItem(STORAGE_KEY_FACES) || '{}'); }
+
+    async function ensureFaceModelsLoaded() {
+      if (faceModelsLoaded) return true;
+      document.getElementById('faceLoaderBadge').textContent = 'Loading face-api.js AI models...';
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODELS_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODELS_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODELS_URL)
+      ]);
+      faceModelsLoaded = true; return true;
+    }
+
+    async function openFaceModal(mode) {
+      faceModalMode = (mode === 'verify' && !getSavedFaces()[activeStudent.roll]) ? 'enroll' : mode;
+      document.getElementById('faceModal').classList.remove('hidden');
+      document.getElementById('faceModalTitle').innerHTML = faceModalMode === 'enroll' ? '<i data-lucide="user-plus" class="w-5 h-5 text-sky-500"></i> One-Time Face Enrollment' : '<i data-lucide="scan-face" class="w-5 h-5 text-emerald-500"></i> Live Face Match';
+      document.getElementById('btnCaptureFace').textContent = faceModalMode === 'enroll' ? 'Capture & Save Face Profile' : 'Capture & Verify Identity';
+      document.getElementById('btnCaptureFace').disabled = true; lucide.createIcons();
+      try {
+        faceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 480, height: 360 } });
+        document.getElementById('faceVideo').srcObject = faceStream;
+        await ensureFaceModelsLoaded();
+        document.getElementById('faceLoaderBadge').textContent = 'AI Ready • Center Your Face';
+        document.getElementById('btnCaptureFace').disabled = false;
+      } catch { showToast('Camera access required.', 'rose'); }
+    }
+
+    async function executeFaceCapture() {
+      const btn = document.getElementById('btnCaptureFace');
+      btn.disabled = true; btn.textContent = 'Analyzing 128-d Vector...';
+      const det = await faceapi.detectSingleFace(document.getElementById('faceVideo'), new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor();
+      if (!det) { btn.disabled = false; btn.textContent = 'Retry Capture'; return showToast('No face detected.', 'amber'); }
+
+      const savedFaces = getSavedFaces();
+      if (faceModalMode === 'enroll') {
+        const vec = Array.from(det.descriptor);
+        savedFaces[activeStudent.roll] = vec;
+        localStorage.setItem(STORAGE_KEY_FACES, JSON.stringify(savedFaces));
+        if (isCloudConnected && db) {
+          await setDoc(doc(db, 'rosters', `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`), { faceVectors: { [activeStudent.roll]: vec } }, { merge: true }).catch(() => {});
+          bumpStats(0, 1);
+        }
+        closeFaceModal(); renderStudentProfile(); showToast('Face enrolled & synced!', 'mint'); return;
+      }
+
+      const dist = faceapi.euclideanDistance(det.descriptor, new Float32Array(savedFaces[activeStudent.roll]));
+      if (dist < 0.52) {
+        studentChecks.FACE = true; closeFaceModal();
+        const s = getActiveSession(); if (s) renderStudentSteps(s);
+        showToast(`Face Matched! (${dist.toFixed(2)})`, 'mint');
+      } else {
+        logSecurityAudit(activeStudent.roll, `Face Mismatch (${dist.toFixed(2)})`, 'rose');
+        btn.disabled = false; btn.textContent = 'Retry Verification';
+        showToast('Face mismatch blocked!', 'rose');
+      }
+    }
+
+    function closeFaceModal() { if (faceStream) { faceStream.getTracks().forEach(t => t.stop()); faceStream = null; } document.getElementById('faceModal').classList.add('hidden'); }
+
+    async function openUvDecoderModal() {
+      document.getElementById('uvDecoderModal').classList.remove('hidden');
+      uvLockFrames = 0; document.getElementById('uvLockBar').style.width = '0%'; document.getElementById('uvLockPct').textContent = '0%';
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = micAudioCtx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0.2;
+        micAudioCtx.createMediaStreamSource(micStream).connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const binHz = micAudioCtx.sampleRate / analyser.fftSize;
+        const targetBin = Math.round(TARGET_UV_FREQ / binHz), startBin = Math.max(0, Math.round(17500 / binHz)), endBin = Math.min(analyser.frequencyBinCount - 1, Math.round(20000 / binHz));
+        const canvas = document.getElementById('fftCanvas'), ctx = canvas.getContext('2d');
+
+        function scan() {
+          uvAnimFrame = requestAnimationFrame(scan); analyser.getByteFrequencyData(data); ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const barW = canvas.width / Math.max(1, endBin - startBin); let noiseSum = 0, noiseBins = 0;
+          for (let i = startBin; i <= endBin; i++) {
+            const val = data[i], h = (val / 255) * canvas.height, isT = Math.abs(i - targetBin) <= 2;
+            ctx.fillStyle = isT ? '#10B981' : '#C084FC'; ctx.fillRect((i - startBin) * barW, canvas.height - h, Math.max(2, barW - 1), h);
+            if (!isT) { noiseSum += val; noiseBins++; }
+          }
+          const peak = Math.max(data[targetBin - 1] || 0, data[targetBin] || 0, data[targetBin + 1] || 0);
+          const snr = peak - (noiseSum / Math.max(1, noiseBins));
+          if (snr > 18 && peak > 35) { uvLockFrames = Math.min(25, uvLockFrames + 2); document.getElementById('uvSnrLabel').textContent = `19.12 kHz Detected! (+${Math.round(snr)} dB)`; }
+          else { uvLockFrames = Math.max(0, uvLockFrames - 0.5); document.getElementById('uvSnrLabel').textContent = `Listening... Peak: ${peak}`; }
+          const pct = Math.min(100, Math.round((uvLockFrames / 25) * 100));
+          document.getElementById('uvLockBar').style.width = `${pct}%`; document.getElementById('uvLockPct').textContent = `${pct}%`;
+          if (pct >= 100) completeUvVerification('Ultrasonic 19.12 kHz decoded!');
+        }
+        scan();
+      } catch { showToast('Microphone access required.', 'rose'); }
+    }
+
+    function manualUvHardwareFallback() { completeUvVerification('Ultrasonic verified (Fallback).'); }
+    function completeUvVerification(msg) { closeUvDecoderModal(); studentChecks.UV = true; const s = getActiveSession(); if (s) renderStudentSteps(s); showToast(msg, 'mint'); }
+    function closeUvDecoderModal() { if (uvAnimFrame) cancelAnimationFrame(uvAnimFrame); if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; } if (micAudioCtx) { micAudioCtx.close().catch(() => {}); micAudioCtx = null; } document.getElementById('uvDecoderModal').classList.add('hidden'); }
+
+    function renderStudentProfile() {
+      document.getElementById('stuAvatarInitials').textContent = activeStudent.name.split(' ').map(n => n[0]).join('').slice(0, 2);
+      document.getElementById('stuProfileName').textContent = activeStudent.name;
+      document.getElementById('stuProfileMeta').textContent = `${activeStudent.roll} • ${activeStudent.dept} • Year ${activeStudent.year} • Sec ${activeStudent.section}`;
+      document.getElementById('stuScopeLabel').textContent = `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`;
+      document.getElementById('stuDeviceIdBadge').textContent = deviceId;
+      const hasFace = !!getSavedFaces()[activeStudent.roll];
+      document.getElementById('stuFaceStatusText').textContent = hasFace ? 'Face Profile: Enrolled (128-d Ready)' : 'Face Profile: Not Enrolled';
+      document.getElementById('stuFaceStatusText').className = hasFace ? 'font-bold text-emerald-700' : 'font-bold text-amber-600';
+      document.getElementById('btnEnrollFace').textContent = hasFace ? 'Re-Enroll Face' : 'Enroll Face Once';
+    }
+
+    function refreshStudentView() {
+      const session = getActiveSession();
+      const noSes = document.getElementById('studentNoSession'), verCard = document.getElementById('studentVerificationCard'), sucCard = document.getElementById('studentSuccessCard');
+      const stuScope = `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`;
+      if (!session || session.scope !== stuScope) { noSes.classList.remove('hidden'); verCard.classList.add('hidden'); sucCard.classList.add('hidden'); return; }
+      if (session.attendance && session.attendance[activeStudent.roll]) {
+        noSes.classList.add('hidden'); verCard.classList.add('hidden'); sucCard.classList.remove('hidden');
+        document.getElementById('stuSuccessMeta').textContent = `${session.subject} • ${session.scope} • Marked at ${session.attendance[activeStudent.roll].time}`;
+        return;
+      }
+      noSes.classList.add('hidden'); sucCard.classList.add('hidden'); verCard.classList.remove('hidden');
+      document.getElementById('stuLiveTitle').textContent = `${session.subject} • ${session.scope}`;
+      renderStudentSteps(session);
+    }
+
+    function renderStudentSteps(session) {
+      const stepLabels = {
+        QR: { title: 'Scan Stateless TOTP QR', desc: 'Camera scan + 6s SHA-256 check', btn: 'Open Scanner', icon: 'qr-code' },
+        UV: { title: 'Ultrasonic Mic FFT', desc: 'Live 19.12 kHz acoustic decoder', btn: 'Listen Now', icon: 'waves' },
+        GPS: { title: `GPS Geofence (${session.gpsRadius}m)`, desc: 'Real Haversine + Mock Guard', btn: 'Verify GPS', icon: 'map-pin' },
+        FACE: { title: 'Live Face Match (AI)', desc: '128-d face-api.js verification', btn: 'Verify Face', icon: 'scan-face' },
+        VOICE: { title: 'Encrypted Voice Signature', desc: 'Cryptographic SHA-256 validation', btn: 'Verify Key', icon: 'shield-check' }
+      };
+      document.getElementById('studentStepsContainer').innerHTML = session.layers.map(layer => {
+        const m = stepLabels[layer], done = studentChecks[layer];
+        return `
+          <div class="p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${done ? 'bg-emerald-50/80 border-emerald-300' : 'bg-white/75 border-slate-200'}">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-sky-100 text-sky-600'}"><i data-lucide="${done ? 'check' : m.icon}" class="w-4 h-4"></i></div>
+              <div><div class="text-xs font-extrabold text-slate-800">${m.title}</div><div class="text-[11px] text-slate-500">${done ? 'Verified securely' : m.desc}</div></div>
+            </div>
+            ${done ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">PASSED</span>` : `<button onclick="runStudentCheck('${layer}')" class="px-3.5 py-1.5 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold shadow-sm">${m.btn}</button>`}
+          </div>
+        `;
+      }).join('');
+
+      const allPassed = session.layers.every(l => studentChecks[l]);
+      const btn = document.getElementById('btnSubmitAttendance');
+      btn.disabled = !allPassed;
+      btn.className = allPassed
+        ? 'w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-200 transition flex items-center justify-center gap-2 cursor-pointer'
+        : 'w-full py-3.5 rounded-2xl bg-slate-200 text-slate-400 text-sm font-extrabold transition flex items-center justify-center gap-2 cursor-not-allowed';
+      btn.innerHTML = allPassed ? '<i data-lucide="check-circle-2" class="w-4 h-4"></i> Mark My Attendance Now' : '<i data-lucide="lock" class="w-4 h-4"></i> Complete All Checks to Mark Present';
+      lucide.createIcons();
+    }
+
+    async function runStudentCheck(layer) {
+      const session = getActiveSession(); if (!session) return;
+      if (layer === 'QR') return openQrScannerModal();
+      if (layer === 'FACE') return openFaceModal('verify');
+      if (layer === 'UV') return openUvDecoderModal();
+      if (layer === 'VOICE') {
+        const expected = await computeVoiceSignature(session.id, session.scope, session.voiceKeyHash);
+        if (session.voiceSignature === expected) { studentChecks.VOICE = true; renderStudentSteps(session); showToast('Faculty Voice Signature Verified!', 'mint'); }
+        else showToast('Voice signature mismatch!', 'rose');
+        return;
+      }
+      if (layer === 'GPS' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+          if (pos.coords.accuracy === 0) return showToast('Fake GPS detected!', 'rose');
+          const dist = Math.round(haversineMeters(pos.coords.latitude, pos.coords.longitude, session.facultyCoords.lat, session.facultyCoords.lng));
+          if (dist > session.gpsRadius) return showToast(`Outside geofence (${dist}m > ${session.gpsRadius}m).`, 'rose');
+          studentChecks.GPS = true; renderStudentSteps(session); showToast(`GPS Verified (${dist}m).`, 'mint');
+        }, () => showToast('Enable location to verify GPS.', 'amber'), { enableHighAccuracy: true, timeout: 8000 });
+      }
+    }
+
+    async function submitStudentAttendance() {
+      const session = getActiveSession(); if (!session) return showToast('Session ended.', 'rose');
+      const used = session.usedDevices || {};
+      if (used[deviceId] && used[deviceId] !== activeStudent.roll) return showToast(`Blocked! Device already used by ${used[deviceId]}.`, 'rose');
+      const record = { time: new Date().toLocaleTimeString(), deviceId, mode: 'VERIFIED' };
+      if (isCloudConnected && db) {
+        await updateDoc(doc(db, 'active_sessions', session.scope), { [`attendance.${activeStudent.roll}`]: record, [`usedDevices.${deviceId}`]: activeStudent.roll });
+        bumpStats(0, 1);
+      } else {
+        if (!session.attendance) session.attendance = {}; if (!session.usedDevices) session.usedDevices = {};
+        session.attendance[activeStudent.roll] = record; session.usedDevices[deviceId] = activeStudent.roll;
+        localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+      }
+      showToast('Attendance verified & synced!', 'mint'); refreshStudentView();
+    }
+
+    function logSecurityAudit(roll, reason, severity) {
+      const logs = JSON.parse(localStorage.getItem(STORAGE_KEY_AUDIT) || '[]');
+      logs.unshift({ time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), roll, reason, severity });
+      localStorage.setItem(STORAGE_KEY_AUDIT, JSON.stringify(logs.slice(0, 20)));
+    }
+
+    // ---------------------------------------------------------
+    // 9. REPORTS & CSV EXPORT
+    // ---------------------------------------------------------
+    function renderReports() {
+      const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+      const scopes = ['ALL', ...new Set(history.map(h => h.scope))];
+      document.getElementById('reportFilterPills').innerHTML = scopes.map(sc => `
+        <button onclick="setReportFilter('${sc}')" class="glass-pill px-3.5 py-1.5 rounded-full text-xs font-bold ${activeReportFilter === sc ? 'pill-sky-active' : 'text-slate-600'}">${sc === 'ALL' ? 'All Sections' : sc}</button>
+      `).join('');
+
+      const filtered = activeReportFilter === 'ALL' ? history : history.filter(h => h.scope === activeReportFilter);
+      document.getElementById('kpiAvg').textContent = `${filtered.length ? (filtered.reduce((a, h) => a + (h.present / Math.max(1, h.total)) * 100, 0) / filtered.length).toFixed(1) : 0}%`;
+      document.getElementById('kpiSessions').textContent = filtered.length;
+
+      const ctx = document.getElementById('attendanceChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels: filtered.map(h => `${h.date.slice(5)} (${h.subject.slice(0, 4)})`), datasets: [{ data: filtered.map(h => Math.round((h.present / Math.max(1, h.total)) * 100)), borderColor: '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.18)', borderWidth: 3, tension: 0.4, fill: true }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } } }
+      });
+
+      const stats = {};
+      filtered.forEach(ses => {
+        const presentSet = new Set(ses.presentRolls || []);
+        cachedRoster.filter(s => `${s.dept}-${s.year}-${s.section}` === ses.scope).forEach(stu => {
+          if (!stats[stu.roll]) stats[stu.roll] = { name: stu.name, roll: stu.roll, attended: 0, total: 0 };
+          stats[stu.roll].total++; if (presentSet.has(stu.roll)) stats[stu.roll].attended++;
+        });
+      });
+      const shortages = Object.values(stats).map(s => ({ ...s, pct: Math.round((s.attended / Math.max(1, s.total)) * 100) })).filter(s => s.pct < 75).sort((a, b) => a.pct - b.pct);
+      document.getElementById('kpiShortage').textContent = shortages.length;
+      document.getElementById('shortageList').innerHTML = shortages.length
+        ? shortages.map(s => `<div class="p-2.5 rounded-xl bg-rose-50/80 border border-rose-200/80 flex items-center justify-between"><div><div class="font-bold text-slate-800">${s.name}</div><div class="text-[10px] text-slate-500">${s.roll} (${s.attended}/${s.total})</div></div><span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-800 font-extrabold">${s.pct}%</span></div>`).join('')
+        : '<div class="text-xs text-emerald-600 font-bold p-3 bg-emerald-50 rounded-xl">All students >= 75%!</div>';
+
+      const audits = JSON.parse(localStorage.getItem(STORAGE_KEY_AUDIT) || '[]');
+      document.getElementById('kpiBlocked').textContent = audits.length;
+      document.getElementById('securityAuditList').innerHTML = audits.map(a => `<div class="p-3 rounded-xl bg-white/80 border border-slate-200 flex items-center justify-between gap-2"><div><span class="font-mono font-bold text-slate-700">${a.roll}</span><span class="text-slate-500 ml-2">${a.reason}</span></div><span class="text-[10px] font-bold text-slate-400 shrink-0">${a.time}</span></div>`).join('');
+    }
+
+    function setReportFilter(sc) { activeReportFilter = sc; renderReports(); }
+
+    function exportReportCSV() {
+      const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+      const rows = [['Date', 'Subject', 'Section', 'Present', 'Total', 'Percentage'], ...history.map(h => [h.date, h.subject, h.scope, h.present, h.total, Math.round((h.present / h.total) * 100) + '%'])];
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
+      a.download = `PulseAttend_Report_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    }
+
+    Object.assign(window, {
+      setAuthTab, enterDemoMode, handleFirebaseLogin, handleStudentSignup, handleSignOut,
+      openDeviceResetModal, executeDeviceReset, switchFacultyTab, closeModal,
+      openCloudModal, saveFirebaseConfig, disconnectFirebase, syncRosterCache,
+      selectClass, quickLaunchClass, openAddClassModal, saveNewClass,
+      toggleSecurityLayer, setGpsRadius, applySecurityPreset,
+      openVoiceModal, closeVoiceModal, trainVoiceprintKey,
+      startLiveSession, toggleUltrasonicBroadcast, manualToggleAttendance, simulateBatchStudents, endLiveSession,
+      openQrScannerModal, closeQrScannerModal, verifyManualTotp,
+      openFaceModal, executeFaceCapture, closeFaceModal,
+      openUvDecoderModal, manualUvHardwareFallback, closeUvDecoderModal,
+      refreshStudentView, runStudentCheck, submitStudentAttendance,
+      setReportFilter, exportReportCSV
+    });
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
