@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#EFF6FF" />
-  <title>PulseAttend Pro — Final Production PWA</title>
+  <title>PulseAttend Pro — Namespaced Production PWA</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -199,7 +199,7 @@
       <!-- Cloud Status & Offline Demo Fallback -->
       <div class="pt-4 border-t border-slate-200/80 space-y-3">
         <div class="flex items-center justify-between text-[11px]">
-          <span class="text-slate-500 font-semibold">Firebase Project (<code>stuattnd</code>):</span>
+          <span class="text-slate-500 font-semibold">Path (<code id="authAppIdBadge">a-test-app</code>):</span>
           <button onclick="openCloudModal()" id="authCloudBadge" class="font-extrabold text-emerald-600 hover:underline">Connecting...</button>
         </div>
 
@@ -567,6 +567,9 @@
         <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-600 uppercase">Reads</div><div id="statReads" class="text-lg font-extrabold text-sky-800">0</div></div>
         <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-600 uppercase">Writes</div><div id="statWrites" class="text-lg font-extrabold text-emerald-800">0</div></div>
       </div>
+      <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 break-all">
+        artifacts/<span id="modalAppIdLabel" class="font-bold text-sky-700">a-test-app</span>/public/data/*
+      </div>
       <div class="space-y-2 text-xs">
         <label class="font-bold text-slate-600 block">Override Firebase Web Config JSON (Optional)</label>
         <textarea id="inpFirebaseConfig" rows="4" placeholder='Default: stuattnd pre-wired' class="w-full p-3 rounded-2xl border border-slate-200 font-mono text-[11px] focus:outline-none focus:border-sky-400"></textarea>
@@ -709,16 +712,18 @@
     } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
     // ---------------------------------------------------------
-    // 1. CONSTANTS & PRE-WIRED FIREBASE CONFIG (stuattnd)
+    // 1. APP NAMESPACE PATH & PRE-WIRED FIREBASE CONFIG
     // ---------------------------------------------------------
-    const STORAGE_KEY_CLASSES = 'pa_saved_classes_v1';
-    const STORAGE_KEY_SESSION = 'pa_live_session_v1';
-    const STORAGE_KEY_HISTORY = 'pa_history_v35';
-    const STORAGE_KEY_VOICE   = 'pa_faculty_voice_key_v1';
-    const STORAGE_KEY_AUDIT   = 'pa_security_audit_v1';
-    const STORAGE_KEY_FACES   = 'pa_student_faces_v2';
-    const STORAGE_KEY_FB_CFG  = 'pa_firebase_config_v3';
-    const STORAGE_KEY_ROSTER  = 'pa_roster_cache_v3';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'app-uv';
+
+    const STORAGE_KEY_CLASSES = `pa_${appId}_saved_classes_v1`;
+    const STORAGE_KEY_SESSION = `pa_${appId}_live_session_v1`;
+    const STORAGE_KEY_HISTORY = `pa_${appId}_history_v35`;
+    const STORAGE_KEY_VOICE   = `pa_${appId}_faculty_voice_key_v1`;
+    const STORAGE_KEY_AUDIT   = `pa_${appId}_security_audit_v1`;
+    const STORAGE_KEY_FACES   = `pa_${appId}_student_faces_v2`;
+    const STORAGE_KEY_FB_CFG  = `pa_${appId}_firebase_config_v3`;
+    const STORAGE_KEY_ROSTER  = `pa_${appId}_roster_cache_v3`;
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyBXECIZa45dq-o8Ka4G9Y1N7nll7cyli2U",
@@ -775,6 +780,9 @@
     let currentLiveSession = null;
     let firestoreReads = 0;
     let firestoreWrites = 0;
+
+    // Single centralized Firestore path builder using your appId
+    const appDoc = (col, id) => doc(db, 'artifacts', appId, 'public', 'data', col, id);
 
     let savedClasses = JSON.parse(localStorage.getItem(STORAGE_KEY_CLASSES)) || DEFAULT_CLASSES;
     let cachedRoster = JSON.parse(localStorage.getItem(STORAGE_KEY_ROSTER)) || DEFAULT_ROSTER;
@@ -888,7 +896,7 @@
           boundDeviceId: deviceId,
           createdAt: Date.now()
         };
-        await setDoc(doc(db, 'users', cred.user.uid), profile);
+        await setDoc(appDoc('users', cred.user.uid), profile);
         bumpStats(0, 1);
         showToast('Student account created & device bound!', 'mint');
       } catch (err) {
@@ -900,12 +908,12 @@
 
     async function verifyUserAndMount(fbUser) {
       try {
-        const ref = doc(db, 'users', fbUser.uid);
+        const ref = appDoc('users', fbUser.uid);
         const snap = await getDoc(ref);
         bumpStats(1, 0);
         if (!snap.exists()) {
           await signOut(auth);
-          return showToast('User profile not found in Firestore users/{uid}.', 'rose');
+          return showToast(`Profile not found at artifacts/${appId}/public/data/users/${fbUser.uid}`, 'rose');
         }
         const profile = snap.data();
 
@@ -929,7 +937,7 @@
       currentUserProfile = profile;
       document.getElementById('authGate').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
-      document.getElementById('headerUserMeta').textContent = `${profile.name} • ${profile.role.toUpperCase()}`;
+      document.getElementById('headerUserMeta').textContent = `${profile.name} • ${profile.role.toUpperCase()} (${appId})`;
 
       if (profile.role === 'faculty') {
         document.getElementById('facultyWorkspace').classList.remove('hidden');
@@ -968,7 +976,7 @@
       if (!uid) return showToast('Enter a valid Student UID.', 'amber');
       if (!isCloudConnected || !db) return showToast('Connect Firebase to reset cloud device bindings.', 'amber');
       try {
-        await updateDoc(doc(db, 'users', uid), { boundDeviceId: null });
+        await updateDoc(appDoc('users', uid), { boundDeviceId: null });
         bumpStats(0, 1);
         closeModal('deviceResetModal');
         showToast('Device binding cleared!', 'mint');
@@ -1029,6 +1037,7 @@
 
     function openCloudModal() {
       document.getElementById('inpFirebaseConfig').value = localStorage.getItem(STORAGE_KEY_FB_CFG) || '';
+      document.getElementById('modalAppIdLabel').textContent = appId;
       document.getElementById('cloudModal').classList.remove('hidden');
     }
 
@@ -1067,7 +1076,7 @@
         return showToast(`Roster cached locally (${cachedRoster.length} students).`, 'mint');
       }
       try {
-        const ref = doc(db, 'rosters', scope);
+        const ref = appDoc('rosters', scope);
         const snap = await getDoc(ref);
         bumpStats(1, 0);
         if (snap.exists() && Array.isArray(snap.data().students)) {
@@ -1089,7 +1098,7 @@
       if (!isCloudConnected || !db) return;
       const cls = getSelectedClass();
       if (unsubFacultySession) unsubFacultySession();
-      unsubFacultySession = onSnapshot(doc(db, 'active_sessions', `${cls.dept}-${cls.year}-${cls.section}`), (snap) => {
+      unsubFacultySession = onSnapshot(appDoc('active_sessions', `${cls.dept}-${cls.year}-${cls.section}`), (snap) => {
         bumpStats(1, 0);
         currentLiveSession = snap.exists() ? snap.data() : null;
         if (currentLiveSession) localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentLiveSession));
@@ -1102,7 +1111,7 @@
       if (!isCloudConnected || !db) return;
       const stuScope = `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`;
       if (unsubStudentSession) unsubStudentSession();
-      unsubStudentSession = onSnapshot(doc(db, 'active_sessions', stuScope), (snap) => {
+      unsubStudentSession = onSnapshot(appDoc('active_sessions', stuScope), (snap) => {
         bumpStats(1, 0);
         currentLiveSession = snap.exists() ? snap.data() : null;
         if (currentLiveSession) localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentLiveSession));
@@ -1116,6 +1125,7 @@
     // ---------------------------------------------------------
     function init() {
       document.getElementById('authDevicePreview').textContent = deviceId;
+      document.getElementById('authAppIdBadge').textContent = appId;
       if (!localStorage.getItem(STORAGE_KEY_HISTORY)) {
         localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify([
           { date: '2026-11-20', subject: 'Computer Vision (CV)', scope: 'AIML-3-D', present: 10, total: 12, presentRolls: ['23091A3301','23091A3302','23091A3303','23091A3304','23091A3305','23091A3306','23091A3307','23091A3309','23091A3310','23091A3311'] },
@@ -1351,7 +1361,7 @@
     async function persistSession(session) {
       currentLiveSession = session;
       localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
-      if (isCloudConnected && db) { await setDoc(doc(db, 'active_sessions', session.scope), session); bumpStats(0, 1); }
+      if (isCloudConnected && db) { await setDoc(appDoc('active_sessions', session.scope), session); bumpStats(0, 1); }
     }
 
     async function startLiveSession() {
@@ -1379,7 +1389,7 @@
         navigator.geolocation.getCurrentPosition(async pos => {
           session.facultyCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           document.getElementById('facultyGpsCoords').textContent = `Locked: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
-          if (isCloudConnected && db) { await updateDoc(doc(db, 'active_sessions', scope), { facultyCoords: session.facultyCoords }); bumpStats(0, 1); }
+          if (isCloudConnected && db) { await updateDoc(appDoc('active_sessions', scope), { facultyCoords: session.facultyCoords }); bumpStats(0, 1); }
           else localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
         }, () => {});
       }
@@ -1504,8 +1514,8 @@
         history.push(summary); localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
 
         if (isCloudConnected && db) {
-          await setDoc(doc(db, 'analytics_monthly', `${session.scope}_${summary.date.slice(0, 7)}`), { sessions: arrayUnion(summary) }, { merge: true });
-          await deleteDoc(doc(db, 'active_sessions', session.scope));
+          await setDoc(appDoc('analytics_monthly', `${session.scope}_${summary.date.slice(0, 7)}`), { sessions: arrayUnion(summary) }, { merge: true });
+          await deleteDoc(appDoc('active_sessions', session.scope));
           bumpStats(0, 2);
         }
       }
@@ -1592,7 +1602,7 @@
         savedFaces[activeStudent.roll] = vec;
         localStorage.setItem(STORAGE_KEY_FACES, JSON.stringify(savedFaces));
         if (isCloudConnected && db) {
-          await setDoc(doc(db, 'rosters', `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`), { faceVectors: { [activeStudent.roll]: vec } }, { merge: true }).catch(() => {});
+          await setDoc(appDoc('rosters', `${activeStudent.dept}-${activeStudent.year}-${activeStudent.section}`), { faceVectors: { [activeStudent.roll]: vec } }, { merge: true }).catch(() => {});
           bumpStats(0, 1);
         }
         closeFaceModal(); renderStudentProfile(); showToast('Face enrolled & synced!', 'mint'); return;
@@ -1734,7 +1744,7 @@
       if (used[deviceId] && used[deviceId] !== activeStudent.roll) return showToast(`Blocked! Device already used by ${used[deviceId]}.`, 'rose');
       const record = { time: new Date().toLocaleTimeString(), deviceId, mode: 'VERIFIED' };
       if (isCloudConnected && db) {
-        await updateDoc(doc(db, 'active_sessions', session.scope), { [`attendance.${activeStudent.roll}`]: record, [`usedDevices.${deviceId}`]: activeStudent.roll });
+        await updateDoc(appDoc('active_sessions', session.scope), { [`attendance.${activeStudent.roll}`]: record, [`usedDevices.${deviceId}`]: activeStudent.roll });
         bumpStats(0, 1);
       } else {
         if (!session.attendance) session.attendance = {}; if (!session.usedDevices) session.usedDevices = {};
