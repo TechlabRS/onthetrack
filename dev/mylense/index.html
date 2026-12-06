@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LensRead – read with a glowing lens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@400;500&family=Noto+Sans+Telugu:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff6e3;--bg2:#ffe3d6;--ink:#2a2350;--card:#ffffff;--muted:#7a72a8;--line:#e9e1ff;--a:#6c4cff;--b:#ff6b6b;--c:#17b8a6;--lens1:#ffd23f;--lens2:#ffb703;--shadow:0 18px 50px rgba(108,76,255,.16);--fs:34px}
+:root[data-theme="dark"]{--bg:#150f33;--bg2:#2a1450;--ink:#f4efff;--card:#231a52;--muted:#a99fe3;--line:#3a2f78;--shadow:0 18px 50px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Lexend","Noto Sans Telugu",system-ui,sans-serif;color:var(--ink);min-height:100vh;
+ background:radial-gradient(900px 500px at 8% -5%,rgba(255,107,107,.22),transparent 60%),radial-gradient(800px 500px at 100% 0,rgba(108,76,255,.22),transparent 60%),radial-gradient(700px 500px at 50% 110%,rgba(23,184,166,.2),transparent 60%),linear-gradient(var(--bg),var(--bg2));
+ background-attachment:fixed;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+button,.chip{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible,.drop:focus-within,.stage:focus-visible,input:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px clamp(16px,4vw,40px);max-width:1100px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font:700 clamp(24px,5vw,32px) "Fredoka",sans-serif}
+.logo i{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,transparent 13%),linear-gradient(135deg,var(--lens1),var(--lens2));box-shadow:0 0 0 5px rgba(255,210,63,.35),0 6px 16px rgba(255,183,3,.5)}
+.acts{display:flex;gap:8px}
+.chip{background:var(--card);padding:10px 16px;border-radius:999px;font-weight:500;box-shadow:0 4px 14px rgba(108,76,255,.12)}
+main{max-width:1100px;margin:0 auto;padding:0 clamp(16px,4vw,40px) 150px;display:grid;gap:18px}
+.pick{display:grid;grid-template-columns:1fr auto;gap:14px}
+.drop{display:flex;flex-direction:column;gap:4px;justify-content:center;padding:20px 24px;border-radius:26px;background:var(--card);border:3px dashed var(--a);cursor:pointer;transition:transform .2s,background .2s}
+.drop b{font:600 clamp(20px,4vw,26px) "Fredoka",sans-serif}
+.drop span{color:var(--muted);font-size:14px}
+.drop.over{transform:scale(1.02);background:rgba(108,76,255,.12)}
+.side{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.btn{padding:12px 20px;border-radius:18px;font-weight:500;background:var(--a);color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .1s,box-shadow .1s;white-space:nowrap}
+.btn.alt{background:var(--b)}.btn.mint{background:var(--c)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.btn[hidden]{display:none}
+.card{position:relative;background:var(--card);border-radius:34px;box-shadow:var(--shadow);overflow:hidden}
+.stage{position:relative;height:clamp(300px,52vh,520px);overflow-y:auto;padding:36px clamp(18px,5vw,56px);font-size:var(--fs);line-height:1.95;font-weight:500;scrollbar-width:thin;
+ -webkit-mask-image:linear-gradient(transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 7%,#000 93%,transparent 100%)}
+.w{position:relative;z-index:1;display:inline-block;padding:0 6px;border-radius:12px;cursor:pointer;transition:color .2s,opacity .4s}
+.w.done{opacity:.35}.w.on{color:#2a2350;opacity:1}
+#lens{position:absolute;z-index:0;left:0;top:0;width:0;height:0;border-radius:16px;pointer-events:none;background:linear-gradient(135deg,var(--lens1),var(--lens2));box-shadow:0 0 0 5px rgba(255,210,63,.35),0 10px 30px rgba(255,183,3,.55);transition:all var(--t,.18s) cubic-bezier(.3,.9,.3,1)}
+.busy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:color-mix(in srgb,var(--card) 90%,transparent);font:600 22px "Fredoka",sans-serif;text-align:center;padding:20px}
+.busy[hidden]{display:none}
+.spin{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--lens1),var(--lens2));box-shadow:0 0 0 8px rgba(255,210,63,.35);animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.25) rotate(20deg)}}
+.dock{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(1060px,calc(100% - 24px));background:var(--card);border-radius:30px;padding:14px 20px 16px;box-shadow:0 10px 50px rgba(42,35,80,.28);display:grid;gap:12px;z-index:5}
+.bar{height:14px;border-radius:99px;background:var(--line);cursor:pointer;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--c),var(--a),var(--b));transition:width .2s}
+.info{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:-4px}
+.row{display:grid;grid-template-columns:auto 1fr 1fr;gap:18px;align-items:center}
+.pad{display:flex;align-items:center;gap:10px}
+.rnd{width:48px;height:48px;border-radius:50%;background:var(--line);font-size:18px;display:grid;place-items:center}
+.play{width:68px;height:68px;border-radius:50%;font-size:28px;background:linear-gradient(135deg,var(--lens1),var(--lens2));color:#2a2350;box-shadow:0 6px 0 #d99100;transition:transform .1s}
+.play:active{transform:translateY(4px);box-shadow:0 2px 0 #d99100}
+.ctl{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.ctl b{color:var(--ink);font-weight:500;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--a);height:28px}
+.seg{display:flex;background:var(--line);border-radius:14px;padding:3px;gap:3px}
+.seg button{flex:1;padding:7px 0;border-radius:11px;background:transparent;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--a);color:#fff}
+select.chip{font:inherit;color:var(--ink)}.two{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:18px}.vrow{display:flex;gap:8px;flex-wrap:wrap}#voiceBtn[aria-pressed=true]{background:var(--c);color:#fff}
+dialog{border:0;border-radius:28px;padding:26px;max-width:min(480px,92vw);background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(21,15,51,.55)}
+dialog h2{margin:0 0 8px;font:600 26px "Fredoka",sans-serif}
+dialog p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.5}
+dialog input,dialog textarea{width:100%;font:inherit;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:14px}
+dialog textarea{min-height:180px;resize:vertical}
+dialog a{color:var(--a)}
+.dlgrow{display:flex;gap:10px;justify-content:flex-end}
+#toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-140%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:99px;z-index:20;transition:transform .35s;max-width:90vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+@media(max-width:760px){
+ .pick{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap}.side .btn{flex:1}
+ .row{grid-template-columns:1fr 1fr}.pad{grid-column:1/-1;justify-content:center}
+ main{padding-bottom:340px}.two{grid-template-columns:1fr}.stage{height:clamp(260px,46vh,440px)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="logo"><i></i>LensRead</div>
+ <div class="acts"><button class="chip" id="keyBtn">✨ Gemini key</button><button class="chip" id="themeBtn" aria-label="Switch day or night">🌙</button></div>
+</header>
+
+<main>
+ <section class="pick">
+  <label class="drop" id="drop"><input type="file" id="file" accept="image/*,application/pdf,.txt,.md" hidden>
+   <b>Drop a picture or PDF here</b><span>or tap to choose a file. Gemini reads the words for you.</span></label>
+  <div class="side">
+   <button class="btn" id="pasteBtn">Paste text</button>
+   <button class="btn mint" id="easyBtn">Make it easier ✨</button>
+   <button class="btn" id="teBtn">తెలుగు కథ</button>
+   <button class="btn alt" id="trBtn">Translate</button>
+   <button class="btn alt" id="undoBtn" hidden>Back to original</button>
+  </div>
+ </section>
+
+ <section class="card">
+  <div class="stage" id="stage" tabindex="0" aria-label="Reading area"></div>
+  <div class="busy" id="busy" hidden><div class="spin"></div><p id="busyMsg">Gemini is reading…</p></div>
+ </section>
+</main>
+
+<section class="dock" aria-label="Reading controls">
+ <div class="bar" id="bar" role="progressbar" aria-label="Progress"><i></i></div>
+ <div class="info"><span id="pos">0 / 0 words</span><span id="eta"></span></div>
+ <div class="row">
+  <div class="pad">
+   <button class="rnd" id="restart" aria-label="Start over">⏮</button>
+   <button class="rnd" id="back" aria-label="Back one">◀</button>
+   <button class="play" id="play" aria-label="Play">▶</button>
+   <button class="rnd" id="fwd" aria-label="Forward one">▶</button>
+  </div>
+  <div class="ctl"><span>Speed: <b id="wpmLbl"></b></span><input type="range" id="wpm" min="60" max="600" step="10" value="180" aria-label="Words per minute"></div>
+  <div class="ctl"><span>Words in lens</span>
+   <div class="seg" id="chunk"><button data-n="1" aria-pressed="true">1</button><button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="false">3</button></div>
+  </div>
+  <div class="two">
+   <div class="ctl"><span>Text size</span><input type="range" id="size" min="20" max="64" value="34" aria-label="Text size"></div>
+   <div class="ctl"><span>Read aloud</span><div class="vrow"><button class="chip" id="voiceBtn" aria-pressed="false">🔇 Off</button>
+    <select class="chip" id="lang" aria-label="Voice language"><option value="auto">Auto</option><option value="en">English</option><option value="te">తెలుగు</option></select></div></div>
+  </div>
+ </div>
+</section>
+
+<dialog id="keyDlg">
+ <h2>Connect Gemini</h2>
+ <p>Paste a free Gemini API key so it can read pictures and PDFs. It is saved only in this browser. Get one at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+ <input id="keyIn" type="password" placeholder="Your Gemini API key" autocomplete="off">
+ <div class="dlgrow"><button class="chip" id="keyCancel">Cancel</button><button class="btn" id="keySave">Save key</button></div>
+</dialog>
+<dialog id="pasteDlg">
+ <h2>Paste your text</h2>
+ <textarea id="pasteIn" placeholder="Paste a story, a lesson or a page here…"></textarea>
+ <div class="dlgrow"><button class="chip" id="pasteCancel">Cancel</button><button class="btn" id="pasteGo">Start reading</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),lens=document.createElement('div');lens.id='lens';
+let W=[],n=0,i=0,chunk=1,wpm=180,timer=null,playing=false,original=null;
+const SS='speechSynthesis' in window;let tok=0,voiceOn=false,voices=[],warned=false;
+if(SS){const lv=()=>{voices=speechSynthesis.getVoices()};lv();speechSynthesis.onvoiceschanged=lv}
+const isTe=t=>/[\u0C00-\u0C7F]/.test(t);
+const first40=()=>W.slice(0,40).map(w=>w.textContent).join(' ');
+function lang(){const v=$('#lang').value;return v==='auto'?(isTe(first40())?'te':'en'):v}
+function voiceFor(l){const f=x=>x.lang.toLowerCase().replace('_','-');
+ return voices.find(v=>f(v).startsWith(l==='te'?'te':'en-in'))||(l==='en'?voices.find(v=>/^en/i.test(v.lang)):null)}
+function say(text,done){
+ if(!SS){done();return}
+ speechSynthesis.cancel();
+ const l=lang(),u=new SpeechSynthesisUtterance(text),v=voiceFor(l);
+ if(!v&&l==='te'&&voices.length&&!warned){warned=true;toast('No Telugu voice found on this device. Add one in your language or speech settings.')}
+ u.lang=l==='te'?'te-IN':'en-IN';if(v)u.voice=v;u.rate=Math.min(1.6,Math.max(.5,wpm/170));
+ u.onend=u.onerror=()=>done();speechSynthesis.speak(u);
+}
+const SAMPLE_TE="స్వాగతం! బంగారు కటకం ప్రతి పదంపై మెల్లగా కదులుతుంది. మీ కళ్ళు దాన్ని అనుసరిస్తాయి. పెద్ద పసుపు బటన్ నొక్కండి. వేగాన్ని మీకు నచ్చినట్లు మార్చుకోండి. ఒక చిత్రం లేదా PDF వేస్తే జెమిని పదాలను కనుగొంటుంది. సిద్ధమా, చదువుదాం!";
+const SAMPLE="Welcome to LensRead! Watch the golden lens glide over each word. Your eyes follow it, one step at a time, just like a little spotlight. Press the big yellow button to start. Slide the speed up when you feel brave, or down when you want to take it slowly. You can drop in a picture of a book page or a PDF, and Gemini will find the words for you. Ready, set, read!";
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),3200)}
+function busy(m){$('#busy').hidden=!m;if(m)$('#busyMsg').textContent=m}
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+function setText(t){
+ stop();
+ const words=t.replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+ if(!words.length){toast('I could not find any words. Try a clearer picture.');return}
+ stage.innerHTML='';stage.appendChild(lens);stage.lang=isTe(t)?'te':'en';
+ const f=document.createDocumentFragment();
+ words.forEach((w,k)=>{const s=document.createElement('span');s.className='w';s.dataset.i=k;s.textContent=w;f.append(s,' ')});
+ stage.appendChild(f);
+ W=[...stage.querySelectorAll('.w')];n=W.length;i=0;stage.scrollTop=0;
+ paint(0,n);place(false);
+ $('#trBtn').textContent=isTe(t)?'Translate to English':'Translate to తెలుగు';
+}
+function paint(a,b){for(let k=Math.max(0,a);k<Math.min(n,b);k++)W[k].className='w'+(k<i?' done':k<i+chunk?' on':'')}
+function place(scroll=true){
+ if(!n)return;
+ const first=W[i];let last=first;
+ for(let k=i+1;k<Math.min(n,i+chunk);k++){if(W[k].offsetTop===first.offsetTop)last=W[k];else break}
+ lens.style.left=first.offsetLeft-3+'px';lens.style.top=first.offsetTop-2+'px';
+ lens.style.width=last.offsetLeft+last.offsetWidth-first.offsetLeft+6+'px';lens.style.height=first.offsetHeight+4+'px';
+ if(scroll){const target=first.offsetTop-stage.clientHeight/2+first.offsetHeight/2;
+  if(Math.abs(stage.scrollTop-target)>stage.clientHeight*.28)stage.scrollTo({top:target,behavior:'smooth'})}
+ const shown=Math.min(n,i+chunk);
+ $('#pos').textContent=shown+' / '+n+' words';
+ $('#bar i').style.width=shown/n*100+'%';
+ const mins=(n-shown)/wpm;$('#eta').textContent=mins<1?'less than a minute left':Math.ceil(mins)+' min left';
+}
+function delay(){
+ const w=W[Math.min(n-1,i+chunk-1)].textContent;let m=1;
+ if(/[.!?]["')]?$/.test(w))m=1.8;else if(/[,;:]["')]?$/.test(w))m=1.35;
+ return 60000/wpm*chunk*m;
+}
+function go(to,all){const old=i;i=Math.max(0,Math.min(n-1,to));all?paint(0,n):paint(Math.min(old,i),Math.max(old,i)+chunk+1);place()}
+function tick(){
+ if(!playing)return;const d=delay(),t=tok;lens.style.setProperty('--t',Math.min(200,d*.6)+'ms');
+ const next=()=>{if(t!==tok)return;
+  if(i+chunk>=n){stop();toast('🎉 You finished! Great reading!');return}
+  go(i+chunk);tick()};
+ if(voiceOn&&SS){const txt=W.slice(i,i+chunk).map(w=>w.textContent).join(' ');
+  say(txt,()=>{if(t===tok)timer=setTimeout(next,Math.max(0,d-60000/wpm*chunk)*.6)})}
+ else timer=setTimeout(next,d);
+}
+function play(){if(!n)return;if(i+chunk>=n)go(0,true);playing=true;$('#play').textContent='⏸';$('#play').setAttribute('aria-label','Pause');tick()}
+function stop(){playing=false;clearTimeout(timer);tok++;if(SS)speechSynthesis.cancel();$('#play').textContent='▶';$('#play').setAttribute('aria-label','Play')}
+const toggle=()=>playing?stop():play();
+
+$('#play').onclick=toggle;
+$('#back').onclick=()=>go(i-chunk);$('#fwd').onclick=()=>go(i+chunk);
+$('#restart').onclick=()=>{stop();go(0,true);stage.scrollTo({top:0,behavior:'smooth'})};
+stage.addEventListener('click',e=>{const s=e.target.closest('.w');if(s){go(+s.dataset.i,true);if(!playing)say(s.textContent,()=>{})}});
+$('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.floor((e.clientX-r.left)/r.width*n),true)};
+
+function speedLabel(){
+ const e=wpm<100?'🐢 Turtle':wpm<250?'🐰 Bunny':wpm<400?'🦊 Fox':'🐆 Cheetah';
+ $('#wpmLbl').textContent=e+' · '+wpm+' wpm';
+}
+$('#wpm').oninput=e=>{wpm=+e.target.value;speedLabel();save('lr_wpm',wpm);place(false)};
+$('#size').oninput=e=>{document.documentElement.style.setProperty('--fs',e.target.value+'px');save('lr_size',e.target.value);place(false)};
+$('#chunk').onclick=e=>{const b=e.target.closest('button');if(!b)return;chunk=+b.dataset.n;
+ document.querySelectorAll('#chunk button').forEach(x=>x.setAttribute('aria-pressed',x===b));go(i,true)};
+addEventListener('resize',()=>place(false));
+addEventListener('keydown',e=>{
+ if(/INPUT|TEXTAREA/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ else if(e.key==='ArrowRight')go(i+chunk);else if(e.key==='ArrowLeft')go(i-chunk);
+ else if(e.key==='ArrowUp'){$('#wpm').value=wpm+20;$('#wpm').oninput({target:$('#wpm')})}
+ else if(e.key==='ArrowDown'){$('#wpm').value=wpm-20;$('#wpm').oninput({target:$('#wpm')})}
+});
+
+/* Theme */
+function theme(t){document.documentElement.dataset.theme=t;$('#themeBtn').textContent=t==='dark'?'☀️':'🌙';save('lr_theme',t)}
+$('#themeBtn').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+theme(load('lr_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+
+/* Gemini */
+const MODEL='gemini-2.5-flash';
+async function gemini(parts){
+ const key=load('lr_key');
+ if(!key){$('#keyDlg').showModal();throw new Error('Add your Gemini key first.')}
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{
+  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}]})});
+ const j=await r.json();
+ if(!r.ok)throw new Error(j.error&&j.error.message?j.error.message:'Gemini said no ('+r.status+').');
+ const c=j.candidates&&j.candidates[0];
+ const t=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||'').join(''):'';
+ if(!t.trim())throw new Error('Gemini sent back nothing. Try another file.');
+ return t;
+}
+$('#keyBtn').onclick=()=>{$('#keyIn').value=load('lr_key')||'';$('#keyDlg').showModal()};
+$('#keyCancel').onclick=()=>$('#keyDlg').close();
+$('#keySave').onclick=()=>{const v=$('#keyIn').value.trim();if(v){save('lr_key',v);toast('Gemini is connected ✨')}$('#keyDlg').close()};
+
+async function handleFile(f){
+ if(!f)return;
+ try{
+  if(f.type.startsWith('text/')||/\.(txt|md)$/i.test(f.name)){original=null;$('#undoBtn').hidden=true;setText(await f.text());return}
+  if(!(f.type.startsWith('image/')||f.type==='application/pdf')){toast('Please choose a picture, a PDF or a text file.');return}
+  if(f.size>18*1024*1024){toast('That file is too big. Try one under 18 MB.');return}
+  if(!load('lr_key')){$('#keyDlg').showModal();return}
+  busy(f.type==='application/pdf'?'Gemini is reading your PDF…':'Gemini is reading your picture…');
+  const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(new Error('Could not open that file.'));r.readAsDataURL(f)});
+  const t=await gemini([{inline_data:{mime_type:f.type,data}},{text:'Extract all the readable text from this file in natural reading order. Keep the original language and script exactly (including Telugu) and do not translate. Join broken lines into paragraphs. Output only the text, with no commentary and no markdown.'}]);
+  original=null;$('#undoBtn').hidden=true;setText(t);toast('Ready! Press the yellow button.');
+ }catch(e){toast(e.message)}finally{busy(false);$('#file').value=''}
+}
+$('#file').onchange=e=>handleFile(e.target.files[0]);
+const drop=$('#drop');
+['dragenter','dragover'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+
+$('#easyBtn').onclick=async()=>{
+ if(!n)return;
+ try{
+  const cur=W.map(w=>w.textContent).join(' ');
+  busy('Gemini is making it easier…');
+  const t=await gemini([{text:'Rewrite the text below so an 8 year old can read it easily. Keep the same language and script (Telugu stays in Telugu). Use short sentences and simple words. Keep the meaning and the order. Output only the rewritten text, with no markdown.\n\n'+cur}]);
+  original=original||cur;setText(t);$('#undoBtn').hidden=false;toast('Easier version ready ✨');
+ }catch(e){toast(e.message)}finally{busy(false)}
+};
+$('#undoBtn').onclick=()=>{if(original){setText(original);original=null;$('#undoBtn').hidden=true}};
+
+/* Voice + Telugu */
+$('#voiceBtn').onclick=e=>{
+ if(!SS){toast('This browser cannot speak out loud. Try Chrome or Safari.');return}
+ voiceOn=!voiceOn;const b=e.currentTarget;b.setAttribute('aria-pressed',voiceOn);b.textContent=voiceOn?'🔊 On':'🔇 Off';
+ if(!voiceOn)speechSynthesis.cancel();else if(playing){stop();play()}
+};
+$('#lang').onchange=()=>{warned=false};
+$('#teBtn').onclick=()=>{original=null;$('#undoBtn').hidden=true;setText(SAMPLE_TE);$('#lang').value='auto'};
+$('#trBtn').onclick=async()=>{
+ if(!n)return;
+ try{
+  const cur=W.map(w=>w.textContent).join(' '),target=isTe(cur)?'English':'Telugu';
+  busy('Gemini is translating to '+target+'…');
+  const t=await gemini([{text:'Translate the text below into '+target+(target==='Telugu'?' (Telugu script)':'')+'. Use simple words a child can read. Keep the order and meaning. Output only the translation, with no markdown.\n\n'+cur}]);
+  original=original||cur;setText(t);$('#undoBtn').hidden=false;toast('Translated to '+target+' ✨');
+ }catch(e){toast(e.message)}finally{busy(false)}
+};
+
+/* Paste + sample */
+$('#pasteBtn').onclick=()=>$('#pasteDlg').showModal();
+$('#pasteCancel').onclick=()=>$('#pasteDlg').close();
+$('#pasteGo').onclick=()=>{const v=$('#pasteIn').value.trim();$('#pasteDlg').close();if(v){original=null;$('#undoBtn').hidden=true;setText(v)}};
+
+/* Start */
+wpm=+load('lr_wpm')||180;$('#wpm').value=wpm;speedLabel();
+const sz=load('lr_size');if(sz){$('#size').value=sz;document.documentElement.style.setProperty('--fs',sz+'px')}
+setText(SAMPLE);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>place(false));
+</script>
+</body>
+</html>
