@@ -238,7 +238,7 @@ $('#themeBtn').onclick=()=>theme(document.documentElement.dataset.theme==='dark'
 theme(load('lr_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 
 /* Gemini */
-const MODEL='gemini-2.5-flash';
+const MODEL='gemini-3.5-flash-lite';
 async function gemini(parts){
  const key=load('lr_key');
  if(!key){$('#keyDlg').showModal();throw new Error('Add your Gemini key first.')}
