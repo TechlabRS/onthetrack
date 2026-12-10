@@ -58,6 +58,7 @@ input[type=range]{width:100%;accent-color:var(--a);height:28px}
 .seg{display:flex;background:var(--line);border-radius:14px;padding:3px;gap:3px}
 .seg button{flex:1;padding:7px 0;border-radius:11px;background:transparent;font-weight:500}
 .seg button[aria-pressed=true]{background:var(--a);color:#fff}
+.dock{transition:transform .4s cubic-bezier(.3,.9,.3,1)}.dock.mini{transform:translate(-50%,calc(100% - 30px))}.play.fab{position:fixed;right:16px;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:56px;height:56px;font-size:22px;z-index:6}.play.fab[hidden]{display:none}
 select.chip{font:inherit;color:var(--ink)}.two{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:18px}.vrow{display:flex;gap:8px;flex-wrap:wrap}#voiceBtn[aria-pressed=true]{background:var(--c);color:#fff}
 dialog{border:0;border-radius:28px;padding:26px;max-width:min(480px,92vw);background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(21,15,51,.55)}
@@ -72,7 +73,7 @@ dialog a{color:var(--a)}
 @media(max-width:760px){
  .pick{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap}.side .btn{flex:1}
  .row{grid-template-columns:1fr 1fr}.pad{grid-column:1/-1;justify-content:center}
- main{padding-bottom:340px}.two{grid-template-columns:1fr}.stage{height:clamp(260px,46vh,440px)}
+ main{padding-bottom:300px}.two{grid-template-columns:1fr}.dock{padding:10px 14px 12px;gap:8px}.rnd{width:42px;height:42px}.play{width:58px;height:58px;font-size:24px}.chip{padding:8px 12px}.ctl{font-size:12px}.stage{height:clamp(260px,46vh,440px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -89,6 +90,7 @@ dialog a{color:var(--a)}
    <b>Drop a picture or PDF here</b><span>or tap to choose a file. Gemini reads the words for you.</span></label>
   <div class="side">
    <button class="btn" id="pasteBtn">Paste text</button>
+   <button class="btn mint" id="editBtn">Edit text ✏️</button>
    <button class="btn mint" id="easyBtn">Make it easier ✨</button>
    <button class="btn" id="teBtn">తెలుగు కథ</button>
    <button class="btn alt" id="trBtn">Translate</button>
@@ -119,16 +121,24 @@ dialog a{color:var(--a)}
   <div class="two">
    <div class="ctl"><span>Text size</span><input type="range" id="size" min="20" max="64" value="34" aria-label="Text size"></div>
    <div class="ctl"><span>Read aloud</span><div class="vrow"><button class="chip" id="voiceBtn" aria-pressed="false">🔇 Off</button>
-    <select class="chip" id="lang" aria-label="Voice language"><option value="auto">Auto</option><option value="en">English</option><option value="te">తెలుగు</option></select></div></div>
+    <select class="chip" id="lang" aria-label="Voice language"><option value="auto">Auto</option><option value="en">English</option><option value="te">తెలుగు</option></select>
+    <select class="chip" id="eng" aria-label="Voice engine"><option value="dev">Device voice</option><option value="gem">Gemini voice ✨</option></select></div></div>
   </div>
  </div>
 </section>
 
+<button class="play fab" id="fab" aria-label="Pause" hidden>⏸</button>
 <dialog id="keyDlg">
  <h2>Connect Gemini</h2>
  <p>Paste a free Gemini API key so it can read pictures and PDFs. It is saved only in this browser. Get one at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
  <input id="keyIn" type="password" placeholder="Your Gemini API key" autocomplete="off">
  <div class="dlgrow"><button class="chip" id="keyCancel">Cancel</button><button class="btn" id="keySave">Save key</button></div>
+</dialog>
+<dialog id="editDlg">
+ <h2>Fix the words ✏️</h2>
+ <p>Gemini can make small mistakes, especially with handwriting or Telugu. Change anything you like, then save.</p>
+ <textarea id="editIn" aria-label="Edit the text"></textarea>
+ <div class="dlgrow"><button class="chip" id="editCancel">Cancel</button><button class="btn" id="editSave">Save and read</button></div>
 </dialog>
 <dialog id="pasteDlg">
  <h2>Paste your text</h2>
@@ -140,8 +150,8 @@ dialog a{color:var(--a)}
 <script>
 const $=s=>document.querySelector(s);
 const stage=$('#stage'),lens=document.createElement('div');lens.id='lens';
-let W=[],n=0,i=0,chunk=1,wpm=180,timer=null,playing=false,original=null;
-const SS='speechSynthesis' in window;let tok=0,voiceOn=false,voices=[],warned=false;
+let raw='',W=[],n=0,i=0,chunk=1,wpm=180,timer=null,playing=false,original=null;
+const SS='speechSynthesis' in window;let tok=0,voiceOn=false,voices=[],warned=false,mv=[],curSrc=null,actx=null,hideT;const dock=document.querySelector('.dock'),fab=document.getElementById('fab'),cache=new Map();
 if(SS){const lv=()=>{voices=speechSynthesis.getVoices()};lv();speechSynthesis.onvoiceschanged=lv}
 const isTe=t=>/[\u0C00-\u0C7F]/.test(t);
 const first40=()=>W.slice(0,40).map(w=>w.textContent).join(' ');
@@ -165,7 +175,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 
 function setText(t){
- stop();
+ stop();raw=t;
  const words=t.replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
  if(!words.length){toast('I could not find any words. Try a clearer picture.');return}
  stage.innerHTML='';stage.appendChild(lens);stage.lang=isTe(t)?'te':'en';
@@ -197,7 +207,8 @@ function delay(){
 }
 function go(to,all){const old=i;i=Math.max(0,Math.min(n-1,to));all?paint(0,n):paint(Math.min(old,i),Math.max(old,i)+chunk+1);place()}
 function tick(){
- if(!playing)return;const d=delay(),t=tok;lens.style.setProperty('--t',Math.min(200,d*.6)+'ms');
+ if(!playing)return;const d=delay(),t=tok;
+ if(voiceOn&&gemOn()){ac();gemRun(t);return}lens.style.setProperty('--t',Math.min(200,d*.6)+'ms');
  const next=()=>{if(t!==tok)return;
   if(i+chunk>=n){stop();toast('🎉 You finished! Great reading!');return}
   go(i+chunk);tick()};
@@ -205,15 +216,15 @@ function tick(){
   say(txt,()=>{if(t===tok)timer=setTimeout(next,Math.max(0,d-60000/wpm*chunk)*.6)})}
  else timer=setTimeout(next,d);
 }
-function play(){if(!n)return;if(i+chunk>=n)go(0,true);playing=true;$('#play').textContent='⏸';$('#play').setAttribute('aria-label','Pause');tick()}
-function stop(){playing=false;clearTimeout(timer);tok++;if(SS)speechSynthesis.cancel();$('#play').textContent='▶';$('#play').setAttribute('aria-label','Play')}
+function play(){if(!n)return;if(i+chunk>=n)go(0,true);playing=true;$('#play').textContent='⏸';$('#play').setAttribute('aria-label','Pause');schedHide();tick()}
+function stop(){playing=false;clearTimeout(timer);tok++;if(SS)speechSynthesis.cancel();mv.forEach(clearTimeout);if(curSrc){try{curSrc.stop()}catch(_){}}showDock();$('#play').textContent='▶';$('#play').setAttribute('aria-label','Play')}
 const toggle=()=>playing?stop():play();
 
 $('#play').onclick=toggle;
-$('#back').onclick=()=>go(i-chunk);$('#fwd').onclick=()=>go(i+chunk);
+$('#back').onclick=()=>{go(i-chunk);rs()};$('#fwd').onclick=()=>{go(i+chunk);rs()};
 $('#restart').onclick=()=>{stop();go(0,true);stage.scrollTo({top:0,behavior:'smooth'})};
-stage.addEventListener('click',e=>{const s=e.target.closest('.w');if(s){go(+s.dataset.i,true);if(!playing)say(s.textContent,()=>{})}});
-$('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.floor((e.clientX-r.left)/r.width*n),true)};
+stage.addEventListener('click',e=>{const s=e.target.closest('.w');if(s){go(+s.dataset.i,true);if(playing)rs();else sayWord(s.textContent)}else if(playing)toggleDock()});
+$('#bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.floor((e.clientX-r.left)/r.width*n),true);rs()};
 
 function speedLabel(){
  const e=wpm<100?'🐢 Turtle':wpm<250?'🐰 Bunny':wpm<400?'🦊 Fox':'🐆 Cheetah';
@@ -227,7 +238,7 @@ addEventListener('resize',()=>place(false));
 addEventListener('keydown',e=>{
  if(/INPUT|TEXTAREA/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;
  if(e.code==='Space'){e.preventDefault();toggle()}
- else if(e.key==='ArrowRight')go(i+chunk);else if(e.key==='ArrowLeft')go(i-chunk);
+ else if(e.key==='ArrowRight'){go(i+chunk);rs()}else if(e.key==='ArrowLeft'){go(i-chunk);rs()}
  else if(e.key==='ArrowUp'){$('#wpm').value=wpm+20;$('#wpm').oninput({target:$('#wpm')})}
  else if(e.key==='ArrowDown'){$('#wpm').value=wpm-20;$('#wpm').oninput({target:$('#wpm')})}
 });
@@ -265,7 +276,7 @@ async function handleFile(f){
   busy(f.type==='application/pdf'?'Gemini is reading your PDF…':'Gemini is reading your picture…');
   const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(new Error('Could not open that file.'));r.readAsDataURL(f)});
   const t=await gemini([{inline_data:{mime_type:f.type,data}},{text:'Extract all the readable text from this file in natural reading order. Keep the original language and script exactly (including Telugu) and do not translate. Join broken lines into paragraphs. Output only the text, with no commentary and no markdown.'}]);
-  original=null;$('#undoBtn').hidden=true;setText(t);toast('Ready! Press the yellow button.');
+  original=null;$('#undoBtn').hidden=true;setText(t);toast('Check the words. Tap Edit text to fix any mistakes, then press play.');
  }catch(e){toast(e.message)}finally{busy(false);$('#file').value=''}
 }
 $('#file').onchange=e=>handleFile(e.target.files[0]);
@@ -285,6 +296,64 @@ $('#easyBtn').onclick=async()=>{
 };
 $('#undoBtn').onclick=()=>{if(original){setText(original);original=null;$('#undoBtn').hidden=true}};
 
+/* Auto-hide dock */
+function schedHide(){clearTimeout(hideT);if(playing)hideT=setTimeout(()=>{dock.classList.add('mini');fab.hidden=false},3000)}
+function showDock(){clearTimeout(hideT);dock.classList.remove('mini');fab.hidden=true}
+function toggleDock(){if(dock.classList.contains('mini')){showDock();schedHide()}else{clearTimeout(hideT);dock.classList.add('mini');fab.hidden=false}}
+dock.addEventListener('click',e=>{if(dock.classList.contains('mini')){e.preventDefault();e.stopPropagation();showDock();schedHide()}},true);
+['pointerdown','input','keydown'].forEach(v=>dock.addEventListener(v,()=>schedHide()));
+fab.onclick=()=>stop();
+
+/* Gemini voice */
+const TTS=['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];let ttsI=0;
+const AC=window.AudioContext||window.webkitAudioContext;
+const ac=()=>{actx=actx||new AC();if(actx.state==='suspended')actx.resume();return actx};
+const gemOn=()=>$('#eng').value==='gem'&&!!AC;
+function rs(){if(playing&&voiceOn&&gemOn()){stop();play()}}
+async function ttsFetch(text){
+ const key=load('lr_key');if(!key){$('#keyDlg').showModal();throw new Error('Add your Gemini key first.')}
+ for(;ttsI<TTS.length;ttsI++){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+TTS[ttsI]+':generateContent',{
+   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+   body:JSON.stringify({contents:[{parts:[{text:'Say clearly and warmly: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+  const j=await r.json().catch(()=>({})),msg=(j.error&&j.error.message)||'';
+  if(r.status===404||(r.status===400&&/model/i.test(msg)))continue;
+  if(!r.ok)throw new Error(msg||'Gemini voice failed ('+r.status+').');
+  const c=j.candidates&&j.candidates[0],p=c&&c.content&&c.content.parts&&c.content.parts.find(x=>x.inlineData||x.inline_data);
+  if(!p)throw new Error('Gemini did not send audio.');
+  const b=atob((p.inlineData||p.inline_data).data),len=b.length>>1,f=new Float32Array(len);
+  for(let k=0;k<len;k++){let v=b.charCodeAt(2*k)|(b.charCodeAt(2*k+1)<<8);if(v>32767)v-=65536;f[k]=v/32768}
+  const buf=ac().createBuffer(1,len,24000);buf.copyToChannel(f,0);return buf;
+ }
+ throw new Error('No Gemini voice model works with this key.');
+}
+function ttsGet(text){if(!cache.has(text))cache.set(text,ttsFetch(text).catch(e=>{cache.delete(text);throw e}));return cache.get(text)}
+const sentEnd=s=>{let k=s;while(k<n-1&&k-s<27&&!/[.!?।]["')”’]?$/.test(W[k].textContent))k++;return k+1};
+const joinW=(a,b)=>W.slice(a,b).map(w=>w.textContent).join(' ');
+async function gemRun(t){
+ while(playing&&t===tok&&i<n){
+  const s=i,e=sentEnd(s);let buf;
+  try{$('#eta').textContent='🎙️ Getting the voice ready…';buf=await ttsGet(joinW(s,e))}
+  catch(err){if(t!==tok)return;toast(err.message+' Using the device voice.');$('#eng').value='dev';tick();return}
+  if(t!==tok)return;
+  if(e<n)ttsGet(joinW(e,sentEnd(e))).catch(()=>{});
+  const rate=Math.min(1.5,Math.max(.7,wpm/170)),dur=buf.duration/rate;
+  const wt=W.slice(s,e).map(x=>{const w=x.textContent;return w.length+1+(/[.!?।]$/.test(w)?3:/[,;:]$/.test(w)?1.5:0)});
+  const tot=wt.reduce((a,b)=>a+b,0);let acc=0;mv=[];
+  for(let k=s;k<e;k+=chunk){const at=acc/tot*dur*1000;if(k>s)mv.push(setTimeout(()=>{if(t===tok)go(k)},at));for(let c=0;c<chunk&&k+c<e;c++)acc+=wt[k-s+c]}
+  lens.style.setProperty('--t','200ms');go(s);
+  await new Promise(res=>{const src=actx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(actx.destination);curSrc=src;src.onended=res;src.start()});
+  mv.forEach(clearTimeout);
+  if(t!==tok)return;
+  if(e>=n){stop();toast('🎉 You finished! Great reading!');return}
+  go(e);
+ }
+}
+async function sayWord(w){
+ if(gemOn()&&voiceOn){try{const b=await ttsGet(w),x=ac().createBufferSource();x.buffer=b;x.connect(actx.destination);x.start()}catch(e){toast(e.message)}}
+ else say(w,()=>{});
+}
+
 /* Voice + Telugu */
 $('#voiceBtn').onclick=e=>{
  if(!SS){toast('This browser cannot speak out loud. Try Chrome or Safari.');return}
@@ -302,6 +371,11 @@ $('#trBtn').onclick=async()=>{
   original=original||cur;setText(t);$('#undoBtn').hidden=false;toast('Translated to '+target+' ✨');
  }catch(e){toast(e.message)}finally{busy(false)}
 };
+
+/* Edit text */
+$('#editBtn').onclick=()=>{if(!n){toast('Add some text first.');return}stop();$('#editIn').value=raw;$('#editDlg').showModal()};
+$('#editCancel').onclick=()=>$('#editDlg').close();
+$('#editSave').onclick=()=>{const v=$('#editIn').value.trim();$('#editDlg').close();if(v&&v!==raw.trim())setText(v)};
 
 /* Paste + sample */
 $('#pasteBtn').onclick=()=>$('#pasteDlg').showModal();
